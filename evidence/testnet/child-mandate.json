@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "mandateId": "24df2a1cea0b5b6429baa71c746ee2530c7c38e65325b1174f910fbb25914416",
+  "channel": "GDOCHG3XA5SVXSCGPVENJ6TNAS43LTCOVVT432AFZQ4XCDMLWYSVWLNK",
+  "payer": "GDPINXCTCPXMSRVA46G6QOGOK67HUMGTE2LTYHQGLAWW6PUMMAH5Z5MR",
+  "payees": [
+    "GBH6BHTEHBUUZG6NF4V2FAAXZ334SZGMLWBQLPOQFJ5UOVSE2FSYU74Z"
+  ],
+  "asset": "XLM",
+  "maxPerPaymentStroops": "5000",
+  "totalBudgetStroops": "5000",
+  "windowSize": 1,
+  "baseSeq": "27894408133214208",
+  "maxTime": 1798497646,
+  "expiresAt": "2026-12-28T22:40:46.621Z",
+  "policyHash": "68ecd5ba35e6ae5ee7bee6770f397cca28e9e624efa8add8bdb445f6ceeb7ebd",
+  "commitments": [
+    {
+      "slot": 1,
+      "seq": "27894408133214209",
+      "destination": "GBH6BHTEHBUUZG6NF4V2FAAXZ334SZGMLWBQLPOQFJ5UOVSE2FSYU74Z",
+      "amountStroops": "5000",
+      "commitmentHash": "f5a6a165e8426448285eee036a5e98861426859038666a555e447402032806ac"
+    }
+  ],
+  "ownerPublicKey": "ee3e8fc3ef974cfd5ccb8110d2a50c9e426a474774ba98078f2881a7e44cce3e",
+  "ownerSignature": "1e8b9149244b8389e5d7a2aad59283d44e6686e3bd6045de8483158d3142237bc4eb02f77c610088c6ec8a0fcb5be093b67183173ce1b95b283199a33702e607",
+  "parentMandateId": "15a51eef0e8e9d794cd6df8b0fce0d493ecaf64b3bd77784a9e9bde3992d1ae8",
+  "label": "child-attenuated",
+  "createdAt": "2026-12-28T22:30:46.621Z"
+}

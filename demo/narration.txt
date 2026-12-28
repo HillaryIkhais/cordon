@@ -1,0 +1,11 @@
+Cordon: sequence-fenced spending mandates for autonomous agents on Stellar.
+
+The problem: autonomous agents that pay on Stellar currently need a classic account's secret key, giving them unlimited, permanent authority over the entire balance.
+
+Cordon's solution: the owner pre-signs a finite set of capped payment envelopes from a dedicated channel account. The agent receives only the signed envelopes - never a private key.
+
+One BumpSequence transaction kills every unspent authorization on-chain. Authority is enforced by Stellar consensus - sequence numbers, time bounds, and signatures - never by a server flag or an LLM.
+
+Every compliance claim is independently checkable from the public ledger plus a canonical signed receipt.
+
+Try it: npm install and npm start. Testnet only - testnet XLM has no monetary value.
