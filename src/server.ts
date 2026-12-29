@@ -1,15 +1,18 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { randomUUID, randomBytes } from 'node:crypto';
 import { join, extname } from 'node:path';
 import { Hono } from 'hono';
-import { cors } from 'hono/cors';
+import { z } from 'zod';
 import {
   issueMandate,
   toAgentCapability,
-  verifyMandateSignature,
-  parseEnvelope,
   revokeTree,
   revokeMandate,
+  planCascadeRevocations,
+  ancestorChain,
+  validateDelegation,
+  verifyAncestorsAtExecution,
 } from './mandate.ts';
 import { evaluateRequest } from './policy.ts';
 import { StellarTestnetAdapter, FixtureLedgerAdapter } from './ledger.ts';
@@ -17,248 +20,749 @@ import { buildReceipt } from './receipts.ts';
 import { verifyReceipt } from './verifier.ts';
 import { reconcileMandate } from './reconcile.ts';
 import { runAttackSuite } from './attacks.ts';
-import { planPurchase } from './agents.ts';
+import { getOllamaModelDigest, runAgentWorkflow } from './agents.ts';
+import { createProviderService } from './provider.ts';
 import {
-  saveBundle, getBundle, listBundles, publicBundleView,
-  saveReceipt, getReceipt, listReceipts, saveRevocation, getRevocations, flush,
+  initStore, storeState, saveBundle, getBundle, listBundles, listBundlesForSession, publicBundleView,
+  saveReceipt, getReceipt, listReceipts, saveRevocation, getRevocations,
+  saveIdempotency, getIdempotency, saveTrace, listTracesForSession, getSession as getSessionRecord, listSessionIds, touchSession, flush, DATA_KEY_EPHEMERAL,
 } from './store.ts';
-import type {
-  MandateBundle, SettlementReceipt, AgentCapability, Mandate,
-} from './protocol.ts';
-import { PORT, HORIZON_URL, OLLAMA_URL, OLLAMA_MODEL, AUDITOR_SECRET } from './config.ts';
-import { generateKeyPair } from './keys.ts';
-import { deriveAuditorPublicKey } from './receipts.ts';
-import { Keypair } from '@stellar/stellar-sdk';
+import type { MandateBundle, SettlementReceipt, AgentCapability, Mandate, SubmitResult } from './protocol.ts';
+import {
+  PORT, HORIZON_URL, OLLAMA_URL, OLLAMA_MODEL,
+  OWNER_SECRET, AUDITOR_SECRET, PROVIDER_SIGNING_SECRET,
+  MAX_BODY_BYTES, MAX_ATOMIC_REVOKE_OPS,
+} from './config.ts';
+import { publicKeyFromSeed, assertDistinctIdentities } from './keys.ts';
 
-const ledger = PORT ? (process.env.CORDON_MODE === 'fixture' ? new FixtureLedgerAdapter() : new StellarTestnetAdapter(HORIZON_URL)) : new StellarTestnetAdapter(HORIZON_URL);
-let AUDITOR_PUB = '';
-deriveAuditorPublicKey(AUDITOR_SECRET).then((pk) => { AUDITOR_PUB = pk; });
+const OWNER_PUB = publicKeyFromSeed(OWNER_SECRET);
+const AUDITOR_PUB = publicKeyFromSeed(AUDITOR_SECRET);
+const PROVIDER_PUB = publicKeyFromSeed(PROVIDER_SIGNING_SECRET);
+assertDistinctIdentities({ owner: OWNER_PUB, auditor: AUDITOR_PUB, provider: PROVIDER_PUB });
 
-const app = new Hono();
-app.use('*', cors());
+export const ledger = process.env.CORDON_MODE === 'fixture'
+  ? new FixtureLedgerAdapter()
+  : new StellarTestnetAdapter(HORIZON_URL);
 
-function json(c: any, obj: unknown, status = 200) {
-  return c.json(obj, status);
-}
-
-app.get('/api/health', (c) => {
-  let nM = 0, nR = 0;
-  try { nM = listBundles().length; } catch {}
-  try { nR = listReceipts().length; } catch {}
-  return json(c, { status: 'ok', mode: ledger.network, horizon: HORIZON_URL, mandates: nM, receipts: nR });
+export const provider = createProviderService({
+  providerSecret: PROVIDER_SIGNING_SECRET,
+  ledger,
+  expectedAuditorPublicKey: AUDITOR_PUB,
+  expectedOwnerPublicKey: OWNER_PUB,
 });
 
-app.get('/api/meta', (c) => {
-  return json(c, {
-    name: 'Cordon',
-    tagline: 'Sequence-fenced spending mandates for autonomous agents on Stellar',
+const app = new Hono<any>();
+
+// No wildcard CORS. Same-origin policy enforced on mutating requests.
+const rateWindows = new Map<string, number[]>();
+const channelLocks = new Map<string, Promise<unknown>>();
+const inFlight = new Map<string, Promise<Response>>();
+
+function withChannelLock<T>(channel: string, fn: () => Promise<T>): Promise<T> {
+  const prev = channelLocks.get(channel) ?? Promise.resolve();
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  const next = prev.then(() => gate);
+  channelLocks.set(channel, next);
+  return prev.then(fn).finally(() => {
+    release();
+    if (channelLocks.get(channel) === next) channelLocks.delete(channel);
+  });
+}
+
+function rateLimit(key: string, limit: number, windowMs: number): boolean {
+  const now = Date.now();
+  const hits = (rateWindows.get(key) ?? []).filter((t) => now - t < windowMs);
+  if (hits.length >= limit) {
+    rateWindows.set(key, hits);
+    return false;
+  }
+  hits.push(now);
+  rateWindows.set(key, hits);
+  return true;
+}
+
+function isHttps(c: any): boolean {
+  return c.req.url.startsWith('https://') ||
+    String(c.req.header('x-forwarded-proto') ?? '').split(',')[0]?.trim() === 'https';
+}
+
+const registeredSessions = new Set<string>();
+
+function getSession(c: any): { id: string; isNew: boolean } {
+  const secure = isHttps(c);
+  const name = secure ? '__Host-cordon_session' : 'cordon_session';
+  const cookie = c.req.header('cookie') ?? '';
+  const match = new RegExp(`(?:^|;\\s*)${name}=([0-9a-f-]{36})(?:;|$)`).exec(cookie);
+  // Session fixation defence: only accept a server-issued session id.
+  if (match && (registeredSessions.has(match[1]) || getSessionRecord(match[1]))) {
+    registeredSessions.add(match[1]);
+    return { id: match[1], isNew: false };
+  }
+  const id = randomUUID();
+  registeredSessions.add(id);
+  const attrs = `Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${secure ? '; Secure' : ''}`;
+  c.header('Set-Cookie', `${name}=${id}; ${attrs}`);
+  return { id, isNew: true };
+}
+
+function clientIp(c: any): string {
+  // Never trust a client-supplied X-Forwarded-For unless a trusted proxy is configured.
+  if (process.env.CORDON_TRUST_PROXY === '1') {
+    return c.req.header('x-forwarded-for')?.split(',')[0]?.trim() ?? 'local';
+  }
+  return 'local';
+}
+
+function checkSameOrigin(c: any): boolean {
+  const origin = c.req.header('origin');
+  if (!origin) return true; // curl / server-to-server
+  const host = c.req.header('host');
+  if (!host) return false;
+  return origin === `http://${host}` || origin === `https://${host}`;
+}
+
+const tooLarge = (c: any) => c.json({ ok: false, code: 'RATE_LIMIT_EXCEEDED', message: 'Request body too large' }, 413);
+
+async function readJson(c: any, schema: z.ZodTypeAny): Promise<{ ok: true; data: any } | { ok: false; response: Response }> {
+  const declared = Number(c.req.header('content-length') ?? '0');
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return { ok: false, response: tooLarge(c) };
+  const body = c.req.raw.body;
+  let raw = '';
+  if (body) {
+    const reader = body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    let bytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > MAX_BODY_BYTES) {
+          await reader.cancel();
+          return { ok: false, response: tooLarge(c) };
+        }
+        raw += decoder.decode(value, { stream: true });
+      }
+      raw += decoder.decode();
+    } catch {
+      return { ok: false, response: c.json({ ok: false, code: 'NETWORK_ERROR', message: 'Invalid request body' }, 400) };
+    }
+  }
+  let json: unknown;
+  try { json = JSON.parse(raw); } catch {
+    return { ok: false, response: c.json({ ok: false, code: 'NETWORK_ERROR', message: 'Invalid JSON body' }, 400) };
+  }
+  const parsed = schema.safeParse(json);
+  if (!parsed.success) {
+    return { ok: false, response: c.json({ ok: false, code: 'NETWORK_ERROR', message: 'Schema validation failed', issues: parsed.error.issues.slice(0, 5) }, 400) };
+  }
+  return { ok: true, data: parsed.data };
+}
+
+function fail(c: any, status: number, code: string, message: string, requestId: string, extra: Record<string, unknown> = {}) {
+  return c.json({ ok: false, code, message, requestId, ...extra }, status);
+}
+
+// Ensure persisted state is loaded before serving any request, including when
+// the Hono app is imported directly (e.g. serverless handlers) without start().
+let storeInitPromise: Promise<void> | undefined;
+app.use('*', async (c, next) => {
+  if (!storeState().ready) {
+    storeInitPromise ??= initStore()
+      .then(() => undefined)
+      .finally(() => { storeInitPromise = undefined; });
+    await storeInitPromise;
+    for (const id of listSessionIds()) registeredSessions.add(id);
+  }
+  const requestId = randomUUID();
+  c.set('requestId', requestId);
+  c.header('X-Request-Id', requestId);
+  c.header('X-Content-Type-Options', 'nosniff');
+  c.header('Referrer-Policy', 'same-origin');
+  if (c.req.method !== 'GET' && c.req.method !== 'HEAD' && !checkSameOrigin(c)) {
+    return fail(c, 403, 'ORIGIN_MISMATCH', 'Cross-origin write requests are not permitted', requestId);
+  }
+  await next();
+});
+
+async function fundTestnetAccount(address: string, tries = 4): Promise<void> {
+  let last = '';
+  for (let i = 0; i < tries; i++) {
+    try {
+      const res = await fetch(`https://friendbot.stellar.org?addr=${address}`, { signal: AbortSignal.timeout(12000) });
+      if (res.ok) return;
+      last = `HTTP ${res.status}`;
+    } catch (e) {
+      last = e instanceof Error ? e.message : String(e);
+    }
+    await new Promise((r) => setTimeout(r, 800 * (i + 1)));
+  }
+  throw new Error(`Friendbot failed for ${address}: ${last}`);
+}
+
+// The provider's Stellar receiving account must exist before a pre-signed
+// payment envelope can settle (otherwise Horizon rejects with op_no_destination).
+let providerFunded = ledger.network !== 'stellar-testnet';
+async function ensureProviderFunded(): Promise<boolean> {
+  if (providerFunded) return true;
+  for (let attempt = 0; attempt < 3 && !providerFunded; attempt++) {
+    try {
+      const acc = await fetch(`${HORIZON_URL}/accounts/${provider.providerAddress}`, { signal: AbortSignal.timeout(6000) });
+      if (acc.ok) { providerFunded = true; return true; }
+    } catch {}
+    try {
+      await fundTestnetAccount(provider.providerAddress, 2);
+      providerFunded = true;
+      return true;
+    } catch {}
+    await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+  }
+  return false;
+}
+
+let horizonReachability = { ok: false, checkedAt: 0 };
+async function horizonStatus(): Promise<boolean> {
+  const ttl = horizonReachability.ok ? 10_000 : 3_000;
+  if (Date.now() - horizonReachability.checkedAt < ttl) return horizonReachability.ok;
+  let ok = false;
+  for (let i = 0; i < 3 && !ok; i++) {
+    try {
+      const res = await fetch(`${HORIZON_URL}/`, { signal: AbortSignal.timeout(6000) });
+      ok = res.ok;
+    } catch {}
+    if (!ok) await new Promise((r) => setTimeout(r, 500));
+  }
+  horizonReachability = { ok, checkedAt: Date.now() };
+  return ok;
+}
+
+let agentAvailability = { ok: false, checkedAt: 0 };
+async function agentStatus(): Promise<boolean> {
+  if (Date.now() - agentAvailability.checkedAt < 10_000) return agentAvailability.ok;
+  try {
+    const res = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(1500) });
+    const data = res.ok ? await res.json() : null;
+    const models: any[] = data?.models ?? [];
+    agentAvailability = { ok: res.ok && models.some((m) => m.name === OLLAMA_MODEL || m.name === `${OLLAMA_MODEL}:latest`), checkedAt: Date.now() };
+  } catch {
+    agentAvailability = { ok: false, checkedAt: Date.now() };
+  }
+  return agentAvailability.ok;
+}
+
+async function loadProofSummary(): Promise<Record<string, unknown> | undefined> {
+  try {
+    const raw = await readFile(join(process.cwd(), 'evidence', 'testnet', 'proof.json'), 'utf8');
+    const p = JSON.parse(raw);
+    return {
+      issuedAt: p.issuedAt,
+      horizon: p.horizon,
+      identities: {
+        ownerPublicKey: p.ownerPublicKey,
+        auditorPublicKey: p.auditorPublicKey,
+        providerPublicKey: p.providerPublicKey,
+      },
+      settlements: p.settlements?.map((s: any) => ({ slot: s.slot, txHash: s.txHash, ledger: s.ledger, verified: s.verified, replayCode: s.replayCode, status: s.status })),
+      childSettlement: p.childSettlement && { slot: p.childSettlement.slot, txHash: p.childSettlement.txHash, ledger: p.childSettlement.ledger, verified: p.childSettlement.verified },
+      revocation: p.revocation,
+      replay: p.attacks?.liveReplayEvidence,
+      reconciliation: p.reconciliation,
+      attackSummary: p.attacks && {
+        total: p.attacks.total, executedCount: p.attacks.executedCount,
+        blockedCount: p.attacks.blockedCount, failedCount: p.attacks.failedCount,
+        skippedCount: p.attacks.skippedCount, errorCount: p.attacks.errorCount,
+      },
+    };
+  } catch {
+    return undefined;
+  }
+}
+
+app.get('/api/health', async (c) => {
+  const [horizonOk, agentOk] = await Promise.all([horizonStatus(), agentStatus()]);
+  const s = storeState();
+  return c.json({
+    status: s.ready ? 'ok' : 'starting',
     mode: ledger.network,
     horizon: HORIZON_URL,
-    auditorPublicKey: AUDITOR_PUB,
-    policyOrder: ['MANDATE_SIGNATURE','EXPIRY','CHANNEL_FENCE','SLOT_RANGE','SLOT_UNUSED','PAYEE_ALLOWED','AMOUNT_MATCH','ENVELOPE_INTEGRITY','COMMITMENT_BIND','PARENT_ACTIVE','RATE_LIMIT'],
-    features: ['sequence-fenced-mandates','keyless-agent-capability','onchain-bumpsequence-revoke','canonical-receipts','independent-verifier','security-lab','ollama-planner'],
-    honestNote: 'Testnet only. Testnet XLM has no monetary value. Owner key custody is simplified (disclosed/ephemeral testnet keys).',
+    horizonReachable: horizonOk,
+    storeReady: s.ready,
+    storeRestored: s.restored,
+    agentProvider: 'ollama',
+    agentModel: OLLAMA_MODEL,
+    modelAvailable: agentOk,
+    providerAvailable: true,
+    providerAccountFunded: providerFunded,
+    distinctSigningIdentities: true,
+    secretsAtRest: DATA_KEY_EPHEMERAL ? 'ephemeral-key' : 'encrypted-with-operator-key',
+    persistenceWarning: DATA_KEY_EPHEMERAL ? 'Set CORDON_DATA_KEY for restart-persistent sealed secrets' : undefined,
+    testnetWarning: 'STELLAR TESTNET ONLY — Testnet XLM has no monetary value.',
   });
 });
 
+app.get('/api/meta', async (c) => {
+  const agentOk = await agentStatus();
+  return c.json({
+    name: 'Cordon',
+    tagline: 'Give agents spending authority without giving them signing authority',
+    mode: ledger.network,
+    horizon: HORIZON_URL,
+    identities: {
+      ownerPublicKey: OWNER_PUB,
+      auditorPublicKey: AUDITOR_PUB,
+      providerPublicKey: PROVIDER_PUB,
+      providerStellarAddress: provider.providerAddress,
+      distinct: true,
+    },
+    auditorPublicKey: AUDITOR_PUB,
+    ownerPublicKey: OWNER_PUB,
+    providerPublicKey: PROVIDER_PUB,
+    policyOrder: ['MANDATE_SIGNATURE','EXPIRY','CHANNEL_FENCE','SLOT_RANGE','SLOT_UNUSED','PAYEE_ALLOWED','AMOUNT_MATCH','ENVELOPE_INTEGRITY','COMMITMENT_BIND','PARENT_ACTIVE','RATE_LIMIT'],
+    features: ['sequence-fenced-mandates','keyless-agent-capability','onchain-bumpsequence-revoke','canonical-receipts','service-auditor-signed-receipts','independent-verifier','security-lab','ollama-tool-calling','provider-delivery-receipts'],
+    agentProvider: { kind: 'ollama', model: OLLAMA_MODEL, available: agentOk },
+    maxAtomicRevokeOps: MAX_ATOMIC_REVOKE_OPS,
+    honestNote: 'Testnet only. Testnet XLM has no monetary value. Auditor and provider signatures are service-side attestations from distinct disclosed public keys, not owner signatures or a neutral external authority.',
+    proof: await loadProofSummary(),
+  });
+});
+
+const MandateBodySchema = z.object({
+  label: z.string().min(1).max(80).default('demo-mandate'),
+  amountsStroops: z.array(z.string().regex(/^[1-9][0-9]*$/)).min(1).max(16),
+  payees: z.array(z.string().regex(/^G[A-Z2-7]{55}$/)).max(8).optional(),
+  expiresAt: z.string().datetime(),
+  parentMandateId: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  createFunding: z.boolean().default(true),
+});
+
 app.get('/api/mandates', async (c) => {
+  const { id: sessionId } = getSession(c);
+  await touchSession(sessionId);
   const out: any[] = [];
-  for (const b of listBundles()) {
+  for (const b of listBundlesForSession(sessionId)) {
     let rec: any;
     try { rec = await reconcileMandate(b.mandate, ledger); } catch { rec = undefined; }
     out.push({ mandateId: b.mandate.mandateId, label: b.mandate.label, channel: b.mandate.channel, payer: b.mandate.payer, windowSize: b.mandate.windowSize, maxTime: b.mandate.maxTime, createdAt: b.mandate.createdAt, mode: b.mode, reconciliation: rec });
   }
-  return json(c, out);
+  return c.json(out);
 });
 
 app.post('/api/mandates', async (c) => {
-  const body = await c.req.json<{
-    label?: string; payer?: string; payees?: string[]; amountsStroops?: string[]; expiresAt?: string; parentMandateId?: string; createFunding?: boolean;
-  }>();
-  const { label, payer, payees, amountsStroops, expiresAt, parentMandateId, createFunding } = body;
-
-  if (!amountsStroops || !amountsStroops.length || amountsStroops.length > 16) {
-    return json(c, { ok: false, code: 'AMOUNT_EXCEEDS_SLOT', message: 'Provide 1-16 amountsStroops' }, 400);
+  const requestId = c.get('requestId') as string;
+  const { id: sessionId } = getSession(c);
+  const ip = clientIp(c);
+  const issueLimit = ledger.network === 'fixture' ? 50 : 4;
+  // Per-session AND global throttle; XFF is never trusted without a configured proxy.
+  if (!rateLimit(`issue:${ip}:${sessionId}`, issueLimit, 5 * 60_000) ||
+      !rateLimit('issue:global', ledger.network === 'fixture' ? 200 : 40, 5 * 60_000)) {
+    return fail(c, 429, 'RATE_LIMIT_EXCEEDED', 'Mandate creation limit reached (friendbot protection)', requestId);
   }
-  if (!expiresAt) return json(c, { ok: false, code: 'MANDATE_EXPIRED', message: 'expiresAt required' }, 400);
+  const parsed = await readJson(c, MandateBodySchema);
+  if (!parsed.ok) return parsed.response;
+  const { label, amountsStroops, payees, expiresAt, parentMandateId, createFunding } = parsed.data;
 
+  let parentBundle: MandateBundle | undefined;
+  if (parentMandateId) {
+    parentBundle = getBundle(parentMandateId);
+    if (!parentBundle || parentBundle.sessionId !== sessionId) {
+      return fail(c, 404, 'MANDATE_NOT_FOUND', 'Parent mandate not found in this session', requestId);
+    }
+  }
+
+  // Generate distinct ephemeral channel and payer accounts per mandate.
+  const { Keypair } = await import('@stellar/stellar-sdk');
   const channelKp = Keypair.random();
   const payerKp = Keypair.random();
-  let funding: { status: string; txHash?: string; error?: string } = { status: 'skipped' };
+  let funding: { status: string; error?: string } = { status: 'skipped' };
 
-  if (createFunding !== false && ledger.network === 'stellar-testnet') {
+  if (createFunding && ledger.network === 'stellar-testnet') {
+    await ensureProviderFunded();
     try {
       await Promise.all([
-        fetch(`https://friendbot.stellar.org?addr=${channelKp.publicKey()}`),
-        fetch(`https://friendbot.stellar.org?addr=${payerKp.publicKey()}`),
+        fundTestnetAccount(channelKp.publicKey()),
+        fundTestnetAccount(payerKp.publicKey()),
       ]);
       funding = { status: 'friendbot-funded' };
     } catch (e) {
-      funding = { status: 'friendbot-failed', error: String(e) };
+      return fail(c, 502, 'NETWORK_ERROR', `Testnet account funding failed: ${e instanceof Error ? e.message : String(e)}`, requestId);
     }
   }
 
   const channelSecret = channelKp.secret();
   const payerSecret = payerKp.secret();
-  const ownerSecret = generateKeyPair().secretKey;
-
   const bundle = await issueMandate(
-    { label: label ?? 'untitled', payer: payerKp.publicKey(), payees: payees ?? [payerKp.publicKey()], asset: 'XLM', amountsStroops, expiresAt, parentMandateId },
-    { channelSecret, payerSecret, ownerSecret },
+    {
+      label, payer: payerKp.publicKey(), payees: payees?.length ? payees : [payerKp.publicKey()],
+      asset: 'XLM', amountsStroops, expiresAt, parentMandateId,
+    },
+    { channelSecret, payerSecret, ownerSecret: OWNER_SECRET },
     ledger,
-    { now: Date.now(), policySigner: { publicKey: channelKp.publicKey(), secretKey: ownerSecret } },
+    { now: Date.now(), policySigner: { publicKey: OWNER_PUB, secretKey: OWNER_SECRET } },
   );
+  bundle.sessionId = sessionId;
+
+  if (parentBundle) {
+    const byId = new Map(listBundles().map((b) => [b.mandate.mandateId, b.mandate]));
+    const chain = ancestorChain(bundle.mandate, byId);
+    if (!chain.ok) return fail(c, 400, chain.code ?? 'DELEGATION_WIDENING', chain.message ?? 'Invalid parent chain', requestId);
+    const del = await validateDelegation(bundle.mandate, chain.ancestors, listBundles(), ledger);
+    if (!del.ok) return fail(c, 400, del.code ?? 'DELEGATION_WIDENING', del.message ?? 'Delegation constraint violated', requestId);
+  }
 
   await saveBundle(bundle);
-  return json(c, { ok: true, ...publicBundleView(bundle), channelPublic: bundle.mandate.channel, payerPublic: bundle.mandate.payer, funding });
+  await touchSession(sessionId, bundle.mandate.mandateId);
+  return c.json({ ok: true, ...publicBundleView(bundle), channelPublic: bundle.mandate.channel, payerPublic: bundle.mandate.payer, funding, requestId });
 });
 
 app.get('/api/mandates/:id', async (c) => {
-  const id = c.req.param('id');
-  const bundle = getBundle(id);
-  if (!bundle) return json(c, { ok: false, code: 'MANDATE_NOT_FOUND', message: 'Mandate not found' }, 404);
+  const requestId = c.get('requestId') as string;
+  const { id: sessionId } = getSession(c);
+  const bundle = getBundle(c.req.param('id'));
+  if (!bundle || bundle.sessionId !== sessionId) {
+    return fail(c, 404, 'MANDATE_NOT_FOUND', 'Mandate not found in this session', requestId);
+  }
   let recon: any;
-  try { recon = await reconcileMandate(bundle.mandate, ledger); } catch { recon = undefined; }
-  const receipts = listReceipts(id);
-  const revocations = getRevocations(id);
-  return json(c, { ok: true, ...publicBundleView(bundle), channelPublic: bundle.mandate.channel, payerPublic: bundle.mandate.payer, reconciliation: recon, receipts, revocations });
+  try { recon = await reconcileMandate(bundle.mandate, ledger); } catch (e) { recon = { error: String(e) }; }
+  return c.json({
+    ok: true, ...publicBundleView(bundle),
+    channelPublic: bundle.mandate.channel, payerPublic: bundle.mandate.payer,
+    reconciliation: recon,
+    receipts: listReceipts(bundle.mandate.mandateId),
+    revocations: getRevocations(bundle.mandate.mandateId),
+    traces: listTracesForSession(sessionId, bundle.mandate.mandateId, 5),
+  });
 });
 
-app.post('/api/mandates/:id/execute', async (c) => {
-  const id = c.req.param('id');
-  const body = await c.req.json<{
-    slot?: number; requestedAmountStroops?: string; requestedDestination?: string; resource?: any; usePlanner?: boolean; goal?: string;
-  }>();
-  const { slot, requestedAmountStroops, requestedDestination, resource, usePlanner, goal } = body;
-  const bundle = getBundle(id);
-  if (!bundle) return json(c, { ok: false, code: 'MANDATE_NOT_FOUND', message: 'Mandate not found' }, 404);
+const ExecuteBodySchema = z.object({
+  slot: z.number().int().min(1).max(16),
+  requestedAmountStroops: z.string().regex(/^[1-9][0-9]*$/).optional(),
+  requestedDestination: z.string().regex(/^G[A-Z2-7]{55}$/).optional(),
+  resource: z.object({ kind: z.string().min(1), digest: z.string().min(1), endpoint: z.string().optional() }).optional(),
+  offerId: z.string().optional(),
+  idempotencyKey: z.string().min(8).max(128).optional(),
+});
 
-  let ai_generated = false;
-  let plannerResult: any = undefined;
-  let useSlot = slot;
-  let useAmount = requestedAmountStroops;
-  let useDest = requestedDestination;
-
-  if (usePlanner) {
-    const cap = toAgentCapability(bundle);
-    const used = listReceipts(id).map((r) => r.slot);
-    plannerResult = await planPurchase(cap, goal ?? bundle.mandate.label, { usedSlots: used, mode: 'ollama' });
-    ai_generated = plannerResult.ai_generated;
-    if (plannerResult.proposal.action === 'refuse') {
-      return json(c, { ok: false, code: 'SLOT_OUT_OF_RANGE', message: plannerResult.proposal.reasoning, ai_generated, planner: plannerResult }, 400);
-    }
-    useSlot = plannerResult.proposal.slot ?? 1;
-    useAmount = plannerResult.proposal.amountStroops ?? undefined;
-    useDest = plannerResult.proposal.destination ?? undefined;
+async function executeSlot(
+  c: any,
+  bundle: MandateBundle,
+  parsed: z.infer<typeof ExecuteBodySchema>,
+  sessionId: string,
+  requestId: string,
+) {
+  const idemKey = c.req.header('idempotency-key') ?? parsed.idempotencyKey;
+  const idemScope = `exec:${bundle.mandate.mandateId}`;
+  const inFlightKey = idemKey ? `${idemScope}:${idemKey}` : undefined;
+  if (idemKey) {
+    const cached = getIdempotency(idemScope, idemKey);
+    if (cached) return c.json(cached);
+    const pending = inFlight.get(inFlightKey!);
+    if (pending) return pending;
   }
+  const operation = withChannelLock(bundle.mandate.channel, async () => {
+    if (!rateLimit(`exec:${sessionId}`, 20, 60_000)) {
+      return fail(c, 429, 'RATE_LIMIT_EXCEEDED', 'Execution rate limit reached', requestId);
+    }
+    const recentRequests = (rateWindows.get(`exec:${sessionId}`) ?? []).filter((t) => Date.now() - t < 60_000).length;
+    const channelSeq = await ledger.loadAccountSequence(bundle.mandate.channel);
+    const usedSlots = listReceipts(bundle.mandate.mandateId).map((r) => r.slot);
+    const revocations = getRevocations(bundle.mandate.mandateId) as any[];
+    const anc = await verifyAncestorsAtExecution(bundle.mandate, listBundles(), ledger, revocations);
+    if (!anc.ok) {
+      return fail(c, 400, anc.code ?? 'PARENT_REVOKED', anc.message ?? 'Ancestor constraint violated', requestId, { ai_generated: false });
+    }
+    const decision = evaluateRequest({
+      capability: toAgentCapability(bundle),
+      slot: parsed.slot,
+      requestedAmountStroops: parsed.requestedAmountStroops,
+      requestedDestination: parsed.requestedDestination,
+      nowSeconds: Math.floor(Date.now() / 1000),
+      channelSequence: channelSeq,
+      usedSlots,
+      recentRequests,
+    });
+    if (!decision.ok) {
+      return fail(c, 400, decision.code, decision.message, requestId, { rejection: decision, ai_generated: false });
+    }
 
-  if (useSlot == null) return json(c, { ok: false, code: 'SLOT_OUT_OF_RANGE', message: 'slot required' }, 400);
+    let res: SubmitResult;
+    try {
+      res = await ledger.submitEnvelopeRaw(decision.envelopeXdr);
+    } catch (e) {
+      return fail(c, 502, 'NETWORK_ERROR', e instanceof Error ? e.message : String(e), requestId, { rejection: decision });
+    }
+    if (!res.ok || !res.hash || res.ledger === undefined) {
+      return fail(c, 409, res.code === 'tx_bad_seq' ? 'CHANNEL_FENCED' : 'NETWORK_ERROR',
+        res.message ?? 'Ledger rejected envelope', requestId, { horizonCode: res.code, status: res.status, rejection: decision });
+    }
+
+    const offer = parsed.offerId ? provider.getOffer(parsed.offerId) : undefined;
+    const resource = offer
+      ? { kind: offer.resourceKind, digest: `pending-delivery:${res.hash}`, endpoint: offer.endpoint }
+      : parsed.resource ?? { kind: 'api', digest: 'sha256:demo' };
+    const receipt = buildReceipt({
+      mandate: bundle.mandate, slot: decision.slot, txHash: res.hash, ledger: res.ledger,
+      resource, auditorSecret: AUDITOR_SECRET, expectedAuditorPublicKey: AUDITOR_PUB,
+      settlementMode: ledger.network,
+    });
+    const verification = await verifyReceipt(receipt, bundle.mandate, ledger, {
+      expectedAuditorPublicKey: AUDITOR_PUB, expectedOwnerPublicKey: OWNER_PUB, retries: 2,
+    });
+    if (!verification.ok) {
+      return fail(c, 500, 'LEDGER_MISMATCH', 'Settlement receipt failed independent verification', requestId, { verification });
+    }
+    await saveReceipt(receipt);
+
+    let delivery: any;
+    if (offer) {
+      const providerCheck = await provider.verifyPayment({
+        offer, mandate: bundle.mandate, decision, receipt,
+      });
+      if (!providerCheck.ok) {
+        return fail(c, 502, 'LEDGER_MISMATCH', 'Provider payment verification failed', requestId, { providerCheck });
+      }
+      delivery = await provider.deliverResource({ offer, receipt });
+      const deliveryCheck = provider.verifyDeliveryReceipt(delivery.receipt, delivery.payload);
+      if (!deliveryCheck.ok) {
+        return fail(c, 500, 'RECEIPT_TAMPERED', deliveryCheck.reason ?? 'Delivery receipt invalid', requestId);
+      }
+      // Bind the final delivered payload digest into the receipt, re-sign and re-verify.
+      const finalReceipt = buildReceipt({
+        mandate: bundle.mandate, slot: decision.slot, txHash: res.hash, ledger: res.ledger,
+        resource: { kind: offer.resourceKind, digest: delivery.canonicalBytesHash, endpoint: offer.endpoint },
+        auditorSecret: AUDITOR_SECRET, expectedAuditorPublicKey: AUDITOR_PUB,
+        settlementMode: ledger.network,
+      });
+      await saveReceipt(finalReceipt);
+      const finalVerification = await verifyReceipt(finalReceipt, bundle.mandate, ledger, {
+        expectedAuditorPublicKey: AUDITOR_PUB, expectedOwnerPublicKey: OWNER_PUB, retries: 0,
+      });
+      delivery.verification = finalVerification;
+      const resultBody = {
+        ok: true, receipt: finalReceipt, verification: finalVerification,
+        delivery, txHash: res.hash, ledger: res.ledger, reconciled: res.reconciled ?? false,
+        ai_generated: false, executionMode: 'manual', requestId,
+      };
+      if (idemKey) await saveIdempotency(idemScope, idemKey, resultBody);
+      return c.json(resultBody);
+    }
+
+    const resultBody = {
+      ok: true, receipt, verification, txHash: res.hash, ledger: res.ledger,
+      reconciled: res.reconciled ?? false, ai_generated: false, executionMode: 'manual', requestId,
+    };
+    if (idemKey) await saveIdempotency(idemScope, idemKey, resultBody);
+    return c.json(resultBody);
+  });
+  if (inFlightKey) {
+    inFlight.set(inFlightKey, operation);
+    operation.finally(() => { if (inFlight.get(inFlightKey) === operation) inFlight.delete(inFlightKey); }).catch(() => undefined);
+  }
+  return operation;
+}
+
+app.post('/api/mandates/:id/execute', async (c) => {
+  const requestId = c.get('requestId') as string;
+  const { id: sessionId } = getSession(c);
+  const bundle = getBundle(c.req.param('id'));
+  if (!bundle || bundle.sessionId !== sessionId) return fail(c, 404, 'MANDATE_NOT_FOUND', 'Mandate not found in this session', requestId);
+  const parsed = await readJson(c, ExecuteBodySchema);
+  if (!parsed.ok) return parsed.response;
+  return executeSlot(c, bundle, parsed.data, sessionId, requestId);
+});
+
+const AgentRunSchema = z.object({
+  mandateId: z.string().regex(/^[0-9a-f]{64}$/),
+  goal: z.string().min(3).max(400),
+  execute: z.boolean().default(false),
+  idempotencyKey: z.string().min(8).max(128).optional(),
+});
+
+app.post('/api/agent/run', async (c) => {
+  const requestId = c.get('requestId') as string;
+  const { id: sessionId } = getSession(c);
+  const parsed = await readJson(c, AgentRunSchema);
+  if (!parsed.ok) return parsed.response;
+  const { mandateId, goal, execute, idempotencyKey } = parsed.data;
+  const bundle = getBundle(mandateId);
+  if (!bundle || bundle.sessionId !== sessionId) return fail(c, 404, 'MANDATE_NOT_FOUND', 'Mandate not found in this session', requestId);
+  if (!rateLimit(`agent:${sessionId}`, 12, 60_000)) {
+    return fail(c, 429, 'RATE_LIMIT_EXCEEDED', 'Agent request rate limit', requestId);
+  }
+  const idemKey = c.req.header('idempotency-key') ?? idempotencyKey;
+  if (idemKey) {
+    const cached = getIdempotency(`agent:${mandateId}`, idemKey);
+    if (cached) return c.json(cached);
+  }
 
   const channelSeq = await ledger.loadAccountSequence(bundle.mandate.channel);
-  const usedSlots = listReceipts(id).map((r) => r.slot);
-  const decision = evaluateRequest({
+  const usedSlots = listReceipts(mandateId).map((r) => r.slot);
+  const revocations = getRevocations(mandateId) as any[];
+  const anc = await verifyAncestorsAtExecution(bundle.mandate, listBundles(), ledger, revocations);
+  const result = await runAgentWorkflow({
     capability: toAgentCapability(bundle),
-    slot: useSlot,
-    requestedAmountStroops: useAmount,
-    requestedDestination: useDest,
-    now: Math.floor(Date.now() / 1000),
-    channelSequence: channelSeq,
+    goal,
+    offers: provider.listOffers(),
     usedSlots,
+    channelSequence: channelSeq,
+    ledger,
+    traceId: randomUUID(),
+    requestId,
+    policyContextExtra: anc.ok ? {} : { parentRevoked: true },
   });
+  await saveTrace({ ...result.trace, sessionId, mandateId });
 
-  if (!decision.ok) {
-    return json(c, { ok: false, rejection: decision, ai_generated, planner: plannerResult }, 400);
+  if (result.trace.status !== 'AGENT_PROPOSAL' || !result.decision?.ok || !result.offer) {
+    const body = { ok: false, status: result.trace.status, trace: result.trace, rejection: result.decision?.ok === false ? result.decision : undefined, ai_generated: result.trace.aiGenerated, requestId };
+    return c.json(body, result.trace.status === 'AGENT_PROVIDER_UNAVAILABLE' || result.trace.status === 'AGENT_TIMEOUT' ? 503 : 400);
   }
 
-  let res: { hash: string; ledger: number };
-  try {
-    res = await ledger.submitEnvelope(decision.envelopeXdr);
-  } catch (e) {
-    return json(c, { ok: false, code: 'NETWORK_ERROR', message: e instanceof Error ? e.message : String(e), rejection: decision }, 502);
+  if (!execute) {
+    const body = { ok: true, status: 'AGENT_PROPOSAL', trace: result.trace, offer: result.offer, decision: result.decision, requestId };
+    if (idemKey) await saveIdempotency(`agent:${mandateId}`, idemKey, body);
+    return c.json(body);
   }
 
-  const receipt = await buildReceipt({ mandate: bundle.mandate, slot: decision.slot, txHash: res.hash, ledger: res.ledger, resource: resource ?? { kind: 'api', digest: 'sha256:demo' }, auditorSecret: AUDITOR_SECRET });
-  const verification = await verifyReceipt(receipt, bundle.mandate, ledger);
-  await saveReceipt(receipt);
-
-  return json(c, { ok: true, receipt, verification, ai_generated, planner: plannerResult, txHash: res.hash, ledger: res.ledger });
+  // Explicit auto-execute path: host-submitted exact envelope, deterministic policy already approved.
+  const exec = await executeSlot(c, bundle, {
+    slot: result.decision.slot,
+    requestedAmountStroops: result.decision.amountStroops,
+    requestedDestination: result.decision.destination,
+    offerId: result.offer.offerId,
+  }, sessionId, requestId);
+  const execJson: any = await exec.json();
+  const body = {
+    ...execJson,
+    ai_generated: true,
+    executionMode: 'ai_tool_call',
+    status: execJson.ok ? 'DELIVERED_AND_VERIFIED' : 'EXECUTION_FAILED',
+    trace: result.trace,
+  };
+  if (idemKey && execJson.ok) await saveIdempotency(`agent:${mandateId}`, idemKey, body);
+  return c.json(body, exec.status);
 });
 
 app.post('/api/mandates/:id/revoke', async (c) => {
-  const id = c.req.param('id');
-  const body = await c.req.json<{ cascade?: boolean }>();
-  const { cascade } = body;
-  const bundle = getBundle(id);
-  if (!bundle) return json(c, { ok: false, code: 'MANDATE_NOT_FOUND', message: 'Mandate not found' }, 404);
+  const requestId = c.get('requestId') as string;
+  const { id: sessionId } = getSession(c);
+  const parsed = await readJson(c, z.object({ cascade: z.boolean().default(true), idempotencyKey: z.string().min(8).max(128).optional() }));
+  if (!parsed.ok) return parsed.response;
+  const bundle = getBundle(c.req.param('id'));
+  if (!bundle || bundle.sessionId !== sessionId) return fail(c, 404, 'MANDATE_NOT_FOUND', 'Mandate not found in this session', requestId);
+  const idemKey = c.req.header('idempotency-key') ?? parsed.data.idempotencyKey;
+  if (idemKey) {
+    const cached = getIdempotency(`revoke:${bundle.mandate.mandateId}`, idemKey);
+    if (cached) return c.json(cached);
+  }
 
-  const entries: Array<{ channel: string; channelSecret: string; bumpTo: string }> = [];
-  const baseSeq = BigInt(bundle.mandate.baseSeq);
-  const bumpTo = (baseSeq + BigInt(bundle.mandate.windowSize)).toString();
-  entries.push({ channel: bundle.mandate.channel, channelSecret: bundle.channelSecret!, bumpTo });
+  const owned = listBundlesForSession(sessionId);
+  const plan = parsed.data.cascade
+    ? planCascadeRevocations(bundle.mandate.mandateId, owned, MAX_ATOMIC_REVOKE_OPS)
+    : planCascadeRevocations(bundle.mandate.mandateId, [bundle], MAX_ATOMIC_REVOKE_OPS);
 
-  if (cascade) {
-    const children = listBundles().filter((b) => (b as any).mandate?.parentMandateId === id);
-    for (const child of children) {
-      const cb = getBundle(child.mandate.mandateId);
-      if (cb) entries.push({ channel: cb.mandate.channel, channelSecret: cb.channelSecret!, bumpTo: (BigInt(cb.mandate.baseSeq) + BigInt(cb.mandate.windowSize)).toString() });
+  if (plan.cycleDetected) return fail(c, 400, 'DELEGATION_WIDENING', 'Delegation cycle detected; no revocation submitted', requestId);
+  if (plan.tooLarge) {
+    return fail(c, 400, 'TREE_TOO_LARGE', `Full cascade exceeds atomic Stellar limit (${MAX_ATOMIC_REVOKE_OPS} ops); nothing submitted`, requestId);
+  }
+
+  return withChannelLock(bundle.mandate.channel, async () => {
+    let rev: { hash: string; ledger: number };
+    try {
+      rev = plan.entries.length === 1
+        ? await revokeMandate(plan.entries[0].channel, plan.entries[0].channelSecret, plan.entries[0].bumpTo, ledger)
+        : await revokeTree(plan.entries.map((e) => ({ channel: e.channel, channelSecret: e.channelSecret, bumpTo: e.bumpTo })), ledger);
+    } catch (e) {
+      return fail(c, 502, 'NETWORK_ERROR', e instanceof Error ? e.message : String(e), requestId);
     }
-  }
-
-  let rev: { hash: string; ledger: number };
-  try {
-    rev = entries.length === 1
-      ? await revokeMandate(entries[0].channel, entries[0].channelSecret, entries[0].bumpTo, ledger)
-      : await revokeTree(entries, ledger);
-  } catch (e) {
-    return json(c, { ok: false, code: 'NETWORK_ERROR', message: e instanceof Error ? e.message : String(e) }, 502);
-  }
-
-  await saveRevocation({ mandateId: id, txHash: rev.hash, ledger: rev.ledger, createdAt: new Date().toISOString() });
-  let recon: any;
-  try { recon = await reconcileMandate(bundle.mandate, ledger); } catch { recon = undefined; }
-  return json(c, { ok: true, revocations: [{ mandateId: id, txHash: rev.hash, ledger: rev.ledger }], reconciliation: recon });
+    for (const e of plan.entries) {
+      await saveRevocation({
+        mandateId: e.mandateId, txHash: rev.hash, ledger: rev.ledger,
+        createdAt: new Date().toISOString(), bumpTo: e.bumpTo, channel: e.channel,
+      });
+    }
+    let recon: any;
+    try { recon = await reconcileMandate(bundle.mandate, ledger); } catch { recon = undefined; }
+    const body = {
+      ok: true,
+      revocations: plan.entries.map((e) => ({ mandateId: e.mandateId, channel: e.channel, bumpTo: e.bumpTo, txHash: rev.hash, ledger: rev.ledger })),
+      atomic: plan.entries.length > 1, reconciliation: recon, requestId,
+    };
+    if (idemKey) await saveIdempotency(`revoke:${bundle.mandate.mandateId}`, idemKey, body);
+    return c.json(body);
+  });
 });
 
 app.post('/api/mandates/:id/attack', async (c) => {
-  const id = c.req.param('id');
-  const bundle = getBundle(id);
-  if (!bundle) return json(c, { ok: false, code: 'MANDATE_NOT_FOUND', message: 'Mandate not found' }, 404);
-  const report = await runAttackSuite({ capability: toAgentCapability(bundle), bundle, ledger, receipts: listReceipts(id), now: Date.now(), allowTestnetReplay: false });
-  return json(c, report);
+  const requestId = c.get('requestId') as string;
+  const { id: sessionId } = getSession(c);
+  const bundle = getBundle(c.req.param('id'));
+  if (!bundle || bundle.sessionId !== sessionId) return fail(c, 404, 'MANDATE_NOT_FOUND', 'Mandate not found in this session', requestId);
+  if (!rateLimit(`attack:${sessionId}`, 10, 60_000)) {
+    return fail(c, 429, 'RATE_LIMIT_EXCEEDED', 'Attack suite rate limit reached', requestId);
+  }
+  const proof = await loadProofSummary();
+  const replay = proof?.replay as any;
+  const report = await runAttackSuite({
+    capability: toAgentCapability(bundle), bundle, ledger,
+    receipts: listReceipts(bundle.mandate.mandateId), now: Math.floor(Date.now() / 1000),
+    allowTestnetReplay: false,
+    liveReplayEvidence: replay ? {
+      status: replay.horizonCode === 'tx_bad_seq' ? 'EXECUTED_AND_BLOCKED' : 'SKIPPED',
+      txHash: replay.hash,
+      horizonCode: replay.horizonCode,
+      note: `Separate live testnet proof: ${replay.horizonCode ?? 'unavailable'} (evidence/testnet/proof.json)`,
+    } : undefined,
+  });
+  return c.json({ ...report, requestId });
 });
 
 app.post('/api/verify', async (c) => {
-  const body = await c.req.json<{ receipt?: SettlementReceipt; mandateId?: string }>();
-  const { receipt, mandateId } = body;
-  if (!receipt) return json(c, { ok: false, code: 'RECEIPT_TAMPERED', message: 'receipt required' }, 400);
-  let mandate: Mandate;
-  if (mandateId) {
-    const b = getBundle(mandateId);
-    if (!b) return json(c, { ok: false, code: 'RECEIPT_TAMPERED', message: 'mandate not found' }, 404);
-    mandate = b.mandate;
-  } else {
-    mandate = receipt as unknown as Mandate;
+  const requestId = c.get('requestId') as string;
+  const { id: sessionId } = getSession(c);
+  if (!rateLimit(`verify:${sessionId}`, 20, 60_000)) {
+    return fail(c, 429, 'RATE_LIMIT_EXCEEDED', 'Verification rate limit reached', requestId);
   }
-  const result = await verifyReceipt(receipt, mandate, ledger);
-  return json(c, result);
+  const parsed = await readJson(c, z.object({
+    receipt: z.record(z.string(), z.unknown()),
+    mandateId: z.string().regex(/^[0-9a-f]{64}$/),
+  }));
+  if (!parsed.ok) return parsed.response;
+  const b = getBundle(parsed.data.mandateId);
+  if (!b || b.sessionId !== sessionId) return fail(c, 404, 'MANDATE_NOT_FOUND', 'Mandate not found in this session', requestId);
+  const mandate = b.mandate;
+  const result = await verifyReceipt(parsed.data.receipt, mandate, ledger, {
+    expectedAuditorPublicKey: AUDITOR_PUB, expectedOwnerPublicKey: OWNER_PUB,
+  });
+  return c.json({ ...result, requestId });
 });
 
-app.get('/api/receipts', async (c) => {
-  return json(c, listReceipts());
+app.get('/api/receipts', (c) => {
+  const { id: sessionId } = getSession(c);
+  const ids = new Set(listBundlesForSession(sessionId).map((b) => b.mandate.mandateId));
+  return c.json(listReceipts().filter((r) => ids.has(r.mandateId)));
 });
+
+app.get('/api/provider/offers', (c) => c.json({ offers: provider.listOffers(), providerAddress: provider.providerAddress }));
+app.get('/api/traces', (c) => {
+  const { id: sessionId } = getSession(c);
+  void sessionId;
+  return c.json(listTracesForSession(sessionId, undefined, 10));
+});
+app.get('/api/evidence', async (c) => c.json({ proof: await loadProofSummary() }));
 
 const WEB_DIR = join(process.cwd(), 'src', 'web');
 
 app.get('*', async (c) => {
   const p = c.req.path;
-  if (p.startsWith('/api/')) return json(c, { ok: false, code: 'NOT_FOUND', message: 'Not found' }, 404);
+  if (p.startsWith('/api/')) return fail(c, 404, 'NOT_FOUND', 'Not found', c.get('requestId') as string);
   const filePath = join(WEB_DIR, p === '/' ? 'index.html' : p.slice(1));
+  if (!filePath.startsWith(WEB_DIR)) return fail(c, 403, 'NOT_FOUND', 'Forbidden', c.get('requestId') as string);
   try {
     const content = await readFile(filePath);
-    const mime: Record<string, string> = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
+    const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
     return new Response(content, { headers: { 'Content-Type': mime[extname(filePath).toLowerCase()] ?? 'application/octet-stream' } });
   } catch {
-    return json(c, { ok: false, code: 'NOT_FOUND', message: 'Not found' }, 404);
+    return fail(c, 404, 'NOT_FOUND', 'Not found', c.get('requestId') as string);
   }
 });
 
@@ -269,9 +773,7 @@ function toNodeRequest(req: any): Request {
     if (v !== undefined) headers[k] = Array.isArray(v) ? v.join(', ') : String(v);
   }
   return new Request(url.toString(), {
-    method: req.method ?? 'GET',
-    headers,
-    duplex: 'half' as any,
+    method: req.method ?? 'GET', headers, duplex: 'half' as any,
     body: (req.method === 'GET' || req.method === 'HEAD') ? null : (req as any),
   } as RequestInit);
 }
@@ -280,27 +782,39 @@ async function respond(res: any, response: Response) {
   const headers: Record<string, string> = {};
   response.headers.forEach((v, k) => { headers[k] = v; });
   res.writeHead(response.status, headers);
-  const body = await response.arrayBuffer();
-  res.end(Buffer.from(body));
+  res.end(Buffer.from(await response.arrayBuffer()));
 }
 
 const server = createServer(async (req, res) => {
   try {
-    const response: Response = await app.fetch(toNodeRequest(req));
-    await respond(res, response);
+    await respond(res, await app.fetch(toNodeRequest(req)));
   } catch (err: any) {
     if (res.writableEnded) return;
     res.writeHead(500, { 'Content-Type': 'application/json' });
-    res.end(JSON.stringify({ ok: false, code: 'NETWORK_ERROR', message: String(err) }));
+    res.end(JSON.stringify({ ok: false, code: 'NETWORK_ERROR', message: String(err).slice(0, 300) }));
   }
-});
-
-const port = PORT ?? 8787;
-server.listen(port, () => {
-  console.log(`Cordon API listening on http://127.0.0.1:${port} (mode=${ledger.network})`);
 });
 
 process.on('SIGTERM', async () => { await flush(); server.close(); process.exit(0); });
 process.on('SIGINT', async () => { await flush(); server.close(); process.exit(0); });
 
-export { app, ledger };
+export async function start() {
+  const store = await initStore();
+  console.log(`[cordon] identities distinct: owner=${OWNER_PUB} auditor=${AUDITOR_PUB} provider=${PROVIDER_PUB}`);
+  console.log(`[cordon] store ready (restored=${store.restored})`);
+  if (ledger.network === 'stellar-testnet') {
+    const funded = await ensureProviderFunded();
+    console.log(`[cordon] provider receiving account ${provider.providerAddress} funded=${funded}`);
+  }
+  await new Promise<void>((resolve) => server.listen(PORT, () => {
+    console.log(`Cordon API listening on http://127.0.0.1:${PORT} (mode=${ledger.network})`);
+    resolve();
+  }));
+  return server;
+}
+
+// Start when executed directly (not when imported by tests).
+const isDirect = process.argv[1] && /server\.ts$/.test(process.argv[1]);
+if (isDirect) start().catch((e) => { console.error('[cordon] startup failed', e); process.exit(1); });
+
+export { app };

@@ -1,8 +1,465 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cordon — Sequence-fenced spending mandates for autonomous agents</title>
-<link rel="stylesheet" href="styles.css">
-<div id="root"></div>
-<script type="module" src="app.js"></script>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Cordon gives autonomous agents a finite set of pre-authorised payments. Stellar enforces the boundary.">
+  <title>Cordon — Spend authority without handing over a key</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="site-shell">
+    <!-- TOP BAR -->
+    <header class="topbar" role="banner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="brand-mark-inner"></span>
+        </div>
+        <div class="brand-name">
+          <span class="wordmark">CORDON</span>
+          <span class="wordmark-sub">payment security for autonomous agents</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="status-pills" id="statusPills" aria-label="System status">
+          <span class="pill pill-muted" id="pillHorizon"><span class="pill-dot"></span>Horizon</span>
+          <span class="pill pill-muted" id="pillAgent"><span class="pill-dot"></span>Agent</span>
+          <span class="pill pill-muted" id="pillProvider"><span class="pill-dot"></span>Provider</span>
+        </div>
+        <div class="testnet-badge" id="testnetBadge" role="status" aria-live="polite">
+          <span class="testnet-badge-dot" aria-hidden="true"></span>
+          <span class="testnet-badge-text">STELLAR TESTNET · NO MONETARY VALUE</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- HERO -->
+    <section class="hero" aria-labelledby="hero-headline">
+      <div class="hero-copy">
+        <p class="eyebrow">
+          <span class="eyebrow-line" aria-hidden="true"></span>
+          <span>Autonomous payments, bounded by consensus</span>
+        </p>
+        <h1 id="hero-headline" class="hero-title">
+          <span class="hero-title-line">Spend authority</span>
+          <span class="hero-title-line hero-title-line-accent">without handing over a key.</span>
+        </h1>
+        <p class="hero-lead">
+          Cordon gives autonomous agents a finite set of pre-authorised payments.
+          Stellar enforces the boundary.
+        </p>
+        <div class="hero-facts" aria-label="Product facts">
+          <div class="fact">
+            <span class="fact-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M7 10V7a5 5 0 0 1 10 0v3" stroke="currentColor" stroke-width="1.5"/><rect x="5" y="10" width="14" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M9 15h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg>
+            </span>
+            <span class="fact-label">NO AGENT PRIVATE KEYS</span>
+          </div>
+          <div class="fact">
+            <span class="fact-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 7h11M4 12h11M4 17h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><path d="M17 9l2 2 3-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg>
+            </span>
+            <span class="fact-label">SEQUENCE-FENCED</span>
+          </div>
+          <div class="fact">
+            <span class="fact-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 3v4M12 17v4M4.2 7l3.5 2M16.3 15l3.5 2M4.2 17l3.5-2M16.3 9l3.5-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/></svg>
+            </span>
+            <span class="fact-label">ON-CHAIN REVOCATION</span>
+          </div>
+        </div>
+      </div>
+      <div class="hero-aside">
+        <div class="hero-aside-card">
+          <div class="aside-row">
+            <span class="aside-k">Mode</span>
+            <span class="aside-v" id="metaMode">—</span>
+          </div>
+          <div class="aside-row">
+            <span class="aside-k">Horizon</span>
+            <span class="aside-v mono" id="metaHorizon">—</span>
+          </div>
+          <div class="aside-row">
+            <span class="aside-k">Agent model</span>
+            <span class="aside-v mono" id="metaModel">—</span>
+          </div>
+          <div class="aside-row">
+            <span class="aside-k">Policy steps</span>
+            <span class="aside-v" id="metaPolicy">—</span>
+          </div>
+          <div class="aside-divider"></div>
+          <p class="aside-note" id="metaNote">Loading system metadata…</p>
+        </div>
+      </div>
+    </section>
+
+    <main id="main" class="main" tabindex="-1">
+      <!-- WORKSPACE: MANDATE + SEQUENCE WINDOW -->
+      <div class="workspace-grid">
+        <!-- LEFT: MANDATE / ISSUE -->
+        <section class="panel panel-mandate" aria-labelledby="mandate-heading">
+          <div class="panel-head">
+            <div class="panel-head-left">
+              <span class="panel-index">01</span>
+              <div>
+                <p class="panel-eyebrow">Authority envelope</p>
+                <h2 id="mandate-heading" class="panel-title">Mandate</h2>
+              </div>
+            </div>
+            <div class="panel-head-right">
+              <label class="select-wrap">
+                <span class="select-label">Active mandate</span>
+                <select id="mandateSelect" class="field-select" aria-label="Select active mandate">
+                  <option value="">No mandate loaded</option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <div class="panel-body">
+            <div class="mandate-layout">
+              <!-- Issue form -->
+              <div class="issue-block">
+                <h3 class="subhead">Issue a new mandate</h3>
+                <p class="subhead-note">Creates a fresh channel account, pre-signs capped envelopes, and signs the mandate on the owner key. The agent never sees any secret.</p>
+                <form id="issueForm" class="issue-form" novalidate>
+                  <div class="field-row">
+                    <label class="field">
+                      <span class="field-label">Label</span>
+                      <input id="issueLabel" class="field-input" type="text" value="demo-mandate" maxlength="80" required>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Amount per slot (XLM)</span>
+                      <input id="issueAmount" class="field-input mono" type="text" inputmode="decimal" value="0.002" required>
+                    </label>
+                  </div>
+                  <div class="field-row">
+                    <label class="field">
+                      <span class="field-label">Slots</span>
+                      <input id="issueSlots" class="field-input mono" type="number" min="1" max="8" value="3" required>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Expires in (minutes)</span>
+                      <input id="issueExpires" class="field-input mono" type="number" min="2" max="120" value="15" required>
+                    </label>
+                  </div>
+                  <label class="field">
+                    <span class="field-label">Recipient / payee (defaults to the live data provider)</span>
+                    <input id="issuePayee" class="field-input mono" type="text" placeholder="Defaults to the live data provider address" spellcheck="false" autocomplete="off">
+                  </label>
+                  <div class="form-actions">
+                    <button type="submit" class="btn btn-primary" id="issueBtn">
+                      <span class="btn-label">Issue mandate</span>
+                    </button>
+                    <p class="form-hint">Funds testnet accounts via Friendbot when needed.</p>
+                  </div>
+                  <div id="issueFeedback" class="inline-feedback" role="status" aria-live="polite"></div>
+                </form>
+              </div>
+
+              <!-- Active mandate details -->
+              <div class="details-block">
+                <div class="details-block-head">
+                  <h3 class="subhead">Active mandate</h3>
+                  <button type="button" class="btn btn-ghost btn-small" id="refreshMandateBtn" title="Refresh mandate state">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="vertical-align:-2px"><path d="M20 7v5h-5M4 17v-5h5" stroke="currentColor" stroke-width="1.5"/><path d="M20 12a8 8 0 0 0-13.66-5.66L4 9m0 3a8 8 0 0 0 13.66 5.66L20 15" stroke="currentColor" stroke-width="1.5"/></svg>
+                    Refresh
+                  </button>
+                </div>
+                <div id="mandateDetails" class="mandate-details">
+                  <div class="empty-state">
+                    <p class="empty-title">No mandate selected</p>
+                    <p class="empty-body">Issue a mandate to generate a sequence-fenced spending window. The details and live slot state will appear here.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT: SEQUENCE WINDOW -->
+        <section class="panel panel-window" aria-labelledby="window-heading">
+          <div class="panel-head">
+            <div class="panel-head-left">
+              <span class="panel-index">02</span>
+              <div>
+                <p class="panel-eyebrow">On-chain boundary</p>
+                <h2 id="window-heading" class="panel-title">Sequence window</h2>
+              </div>
+            </div>
+            <div class="panel-head-right">
+              <div class="window-legend" aria-label="Slot state legend">
+                <span class="legend-item"><span class="swatch swatch-settled"></span>Settled</span>
+                <span class="legend-item"><span class="swatch swatch-available"></span>Available</span>
+                <span class="legend-item"><span class="swatch swatch-fenced"></span>Fenced</span>
+                <span class="legend-item"><span class="swatch swatch-expired"></span>Expired</span>
+                <span class="legend-item"><span class="swatch swatch-anomaly"></span>Anomaly</span>
+              </div>
+            </div>
+          </div>
+          <div class="panel-body">
+            <div class="window-explainer">
+              <p>Each slot is a pre-signed payment envelope bound to one sequence number, one destination, one amount, one expiry, and one commitment hash. The agent can submit an envelope — it cannot create one.</p>
+            </div>
+            <div id="sequenceDiagram" class="sequence-diagram" aria-live="polite">
+              <div class="empty-state empty-state-compact">
+                <p class="empty-title">Sequence window will render here</p>
+                <p class="empty-body">Issue or select a mandate to see its channel, base sequence, and per-slot execution state from reconciliation.</p>
+              </div>
+            </div>
+            <div class="revoke-bar">
+              <div class="revoke-bar-copy">
+                <p class="revoke-bar-title">Revoke remaining authority</p>
+                <p class="revoke-bar-note">Submits a real <code>BumpSequence</code> transaction on the channel account. Unspent slots become fenced; settled slots remain settled.</p>
+              </div>
+              <div class="revoke-bar-actions">
+                <button type="button" class="btn btn-danger" id="revokeBtn" disabled>
+                  <span class="btn-label">Revoke unspent slots</span>
+                </button>
+              </div>
+            </div>
+            <div id="revokeFeedback" class="inline-feedback" role="status" aria-live="polite"></div>
+          </div>
+        </section>
+      </div>
+      <!-- EXECUTION + SECURITY LAB -->
+      <div class="workspace-grid">
+        <!-- AGENT EXECUTION -->
+        <section class="panel panel-agent" aria-labelledby="agent-heading">
+          <div class="panel-head">
+            <div class="panel-head-left">
+              <span class="panel-index">03</span>
+              <div>
+                <p class="panel-eyebrow">Autonomous execution</p>
+                <h2 id="agent-heading" class="panel-title">Agent execution</h2>
+              </div>
+            </div>
+            <div class="panel-head-right">
+              <span class="mode-chip" id="agentModeChip"><span class="mode-chip-dot"></span><span class="mode-chip-text">Agent: unknown</span></span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <p class="panel-lead">A local Ollama model may <em>propose</em> an offer and a slot through real tool calls. It cannot sign, cannot widen authority, and cannot submit a transaction. The host resolves fields, enforces the deterministic policy, and submits the exact pre-signed envelope.</p>
+
+            <div class="agent-controls">
+              <label class="field field-grow">
+                <span class="field-label">Agent goal</span>
+                <input id="agentGoal" class="field-input" type="text" value="Buy the cheapest available market-data offer that fits this mandate." maxlength="400">
+              </label>
+              <div class="agent-buttons">
+                <button type="button" class="btn btn-primary" id="runAgentBtn">
+                  <span class="btn-label">Run autonomous agent</span>
+                </button>
+                <button type="button" class="btn btn-secondary" id="proposeAgentBtn">
+                  <span class="btn-label">Propose only</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="manual-row">
+              <div class="manual-row-copy">
+                <p class="manual-row-title">Manual execution (separate control)</p>
+                <p class="manual-row-note">Submits the next available slot directly through the same policy engine. No model involved.</p>
+              </div>
+              <div class="manual-row-actions">
+                <label class="field field-inline">
+                  <span class="field-label">Slot</span>
+                  <select id="manualSlot" class="field-select field-select-compact" aria-label="Manual slot">
+                    <option value="">Auto</option>
+                  </select>
+                </label>
+                <button type="button" class="btn btn-ghost" id="runManualBtn">
+                  <span class="btn-label">Execute manually</span>
+                </button>
+              </div>
+            </div>
+            <div id="agentFeedback" class="inline-feedback" role="status" aria-live="polite"></div>
+
+            <div class="trace-layout">
+              <div class="trace-stages-block">
+                <div class="block-head">
+                  <h3 class="subhead">Execution trace</h3>
+                  <span class="block-meta" id="traceMeta">No run yet</span>
+                </div>
+                <ol class="trace-stages" id="traceStages" aria-label="Execution stages">
+                  <!-- rendered by JS -->
+                </ol>
+              </div>
+              <div class="trace-tools-block">
+                <div class="block-head">
+                  <h3 class="subhead">Tool calls</h3>
+                  <span class="block-meta" id="toolMeta">—</span>
+                </div>
+                <div id="toolCalls" class="tool-calls">
+                  <div class="empty-state empty-state-compact">
+                    <p class="empty-title">No tool calls yet</p>
+                    <p class="empty-body">Run the agent to see real tool names, inputs, results, latency, and model identity.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- SECURITY LAB -->
+        <section class="panel panel-lab" aria-labelledby="lab-heading">
+          <div class="panel-head">
+            <div class="panel-head-left">
+              <span class="panel-index">04</span>
+              <div>
+                <p class="panel-eyebrow">Adversarial verification</p>
+                <h2 id="lab-heading" class="panel-title">Security lab</h2>
+              </div>
+            </div>
+            <div class="panel-head-right">
+              <button type="button" class="btn btn-secondary" id="runAttacksBtn">
+                <span class="btn-label">Run attack suite</span>
+              </button>
+            </div>
+          </div>
+          <div class="panel-body">
+            <p class="panel-lead">Each attack is executed against the active mandate. Results are reported honestly: <span class="tag-inline tag-inline-executed">EXECUTED</span> <span class="tag-inline tag-inline-blocked">BLOCKED</span> <span class="tag-inline tag-inline-failed">FAILED</span> <span class="tag-inline tag-inline-skipped">SKIPPED</span>. A skipped attack is never counted as blocked.</p>
+
+            <div class="lab-summary" id="labSummary" aria-label="Attack summary">
+              <div class="summary-stat">
+                <span class="summary-num" id="sumTotal">—</span>
+                <span class="summary-label">Total</span>
+              </div>
+              <div class="summary-stat">
+                <span class="summary-num summary-num-ok" id="sumBlocked">—</span>
+                <span class="summary-label">Blocked</span>
+              </div>
+              <div class="summary-stat">
+                <span class="summary-num summary-num-bad" id="sumFailed">—</span>
+                <span class="summary-label">Failed</span>
+              </div>
+              <div class="summary-stat">
+                <span class="summary-num summary-num-warn" id="sumSkipped">—</span>
+                <span class="summary-label">Skipped</span>
+              </div>
+              <div class="summary-stat">
+                <span class="summary-num summary-num-muted" id="sumExecuted">—</span>
+                <span class="summary-label">Executed</span>
+              </div>
+            </div>
+            <div id="labFeedback" class="inline-feedback" role="status" aria-live="polite"></div>
+
+            <div class="table-wrap" tabindex="0" role="region" aria-label="Attack results table" aria-describedby="lab-heading">
+              <table class="data-table attacks-table">
+                <thead>
+                  <tr>
+                    <th>Attack</th>
+                    <th>Category</th>
+                    <th>Status</th>
+                    <th>Expected</th>
+                    <th>Actual</th>
+                    <th>Proof / note</th>
+                  </tr>
+                </thead>
+                <tbody id="attacksBody">
+                  <tr class="empty-row"><td colspan="6">Run the attack suite against an active mandate to see results.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+      <!-- RECEIPT & VERIFICATION -->
+      <section class="panel panel-receipt" aria-labelledby="receipt-heading">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <span class="panel-index">05</span>
+            <div>
+              <p class="panel-eyebrow">Independent proof</p>
+              <h2 id="receipt-heading" class="panel-title">Receipt &amp; verification</h2>
+            </div>
+          </div>
+          <div class="panel-head-right">
+            <button type="button" class="btn btn-secondary" id="verifyBtn">
+              <span class="btn-label">Verify receipt</span>
+            </button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <p class="panel-lead">A settlement receipt is checked locally by the independent verifier: owner mandate signature, Cordon service auditor attestation, provider delivery signature, commitment/MemoHash binding, and the actual Horizon transaction fact. No trust in the UI.</p>
+
+          <div class="receipt-layout">
+            <div class="receipt-summary-block">
+              <div class="block-head">
+                <h3 class="subhead">Latest settlement</h3>
+                <span class="block-meta" id="receiptMeta">No receipt yet</span>
+              </div>
+              <div id="receiptSummary" class="receipt-summary">
+                <div class="empty-state empty-state-compact">
+                  <p class="empty-title">No settlement receipt</p>
+                  <p class="empty-body">Execute a slot (manually or via the agent). The receipt, hashes, and on-chain links will appear here.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="receipt-checks-block">
+              <div class="block-head">
+                <h3 class="subhead">Verification checks</h3>
+                <span class="block-meta" id="verifyMeta">Not verified</span>
+              </div>
+              <div id="verifyChecks" class="verify-checks">
+                <div class="empty-state empty-state-compact">
+                  <p class="empty-title">No verification run</p>
+                  <p class="empty-body">Run verification to see each check, pass/fail, and the ledger fact used.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="verifyFeedback" class="inline-feedback" role="status" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- DELIVERY / RESOURCE -->
+      <section class="panel panel-delivery" aria-labelledby="delivery-heading">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <span class="panel-index">06</span>
+            <div>
+              <p class="panel-eyebrow">Paid resource</p>
+              <h2 id="delivery-heading" class="panel-title">Provider delivery</h2>
+            </div>
+          </div>
+          <div class="panel-head-right">
+            <span class="block-meta" id="deliveryMeta">Awaiting delivery</span>
+          </div>
+        </div>
+        <div class="panel-body">
+          <p class="panel-lead">After a settled payment, the provider verifies the transaction on Horizon and returns the real resource payload plus a provider-signed delivery receipt.</p>
+          <div id="deliveryBody" class="delivery-body">
+            <div class="empty-state empty-state-compact">
+              <p class="empty-title">No delivery yet</p>
+              <p class="empty-body">When the agent purchases an offer, the delivered JSON resource and its provider signature will be shown here.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer" role="contentinfo">
+      <div class="footer-left">
+        <p class="footer-brand"><span class="footer-wordmark">CORDON</span> <span class="footer-sep">/</span> <span class="footer-tag">Autonomous payment security on Stellar</span></p>
+        <p class="footer-note">The agent receives signed envelopes, never private keys. Authority is enforced by Stellar consensus: sequence numbers, time bounds, and BumpSequence revocation. Not a server flag. Not an LLM.</p>
+      </div>
+      <div class="footer-right">
+        <p class="footer-meta"><span class="footer-label">Network</span> <span id="footerNetwork">Stellar Testnet</span></p>
+        <p class="footer-meta"><span class="footer-label">Value</span> <span>Testnet XLM has no monetary value</span></p>
+        <p class="footer-meta"><span class="footer-label">Build</span> <span class="mono" id="footerBuild">—</span></p>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

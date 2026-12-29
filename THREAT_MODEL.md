@@ -42,8 +42,12 @@ A `MemoHash` is a **commitment, not a complete receipt**. The canonical receipt 
 ## Known limits (honest)
 
 - **Already-settled payments cannot be reversed** by revocation. Revocation bounds only unspent authority; this is fundamental to pre-authorization and stated plainly.
-- **One transaction per source account per ledger.** Stellar enforces strict sequence ordering for a channel; `src/policy.ts` serializes submissions and treats `tx_bad_seq` on concurrent attempts as `CONCURRENT_SUBMISSION` / `CHANNEL_FENCED`.
+- **Sequence ordering.** Transactions using one channel account must be submitted in strictly increasing sequence order. Concurrent submissions to the same channel fail with `tx_bad_seq`.
+- **All-or-nothing revocation.** `BumpSequence(bumpTo = S+N)` invalidates every outstanding authorization at or below sequence `S+N`, not just a selectively chosen payment. You cannot revoke slot 3 while keeping slot 2 alive on the same channel — once the window moves, all earlier unspent envelopes are dead.
+- **Shared revocation window.** Cascade revocation across parent and child mandates works when they share the relevant sequence account and revocation window. A child mandate on a different channel is revoked independently.
 - **Fixed policy.** Amount, payee, asset and expiry are fixed per slot at issuance. Cordon intentionally does not implement arbitrary stateful rules; use a Soroban smart account (e.g. OpenZeppelin Agent Wallet) when you need them.
-- **Key custody.** The demo uses disclosed testnet-only keys and ephemeral per-mandate channel keys generated server-side. Production requiring non-custodial owner keys needs HSM/passkey signing on the owner side (roadmap).
-- **Paid third-party API delivery.** The receipt records the resource digest, but the demo does not execute an external metered x402 API call.
+- **Key custody.** The demo uses ephemeral or explicitly-set distinct testnet keys (owner / auditor / provider). Production requiring non-custodial owner keys needs HSM/passkey signing on the owner side (roadmap).
+- **Receipt signing.** The receipt is signed by Cordon's auditor key (disclosed per-run testnet key, published in `proof.json`). This is a service-side attestation, not an owner-signed proof. Owners who need non-repudiation should add their own countersignature.
+- **MemoHash is a commitment, not a proof.** A MemoHash commits to a 32-byte hash; it does not independently prove payment compliance. The full verifier chain (signature validity, MemoHash match, actual settlement, payment details vs mandate, on-chain revocation state) is required.
+- **Live provider delivery.** The provider independently verifies settlement on Horizon, then signs a delivery receipt over the delivered payload digest (live CoinGecko XLM/USD snapshot). No paid API key required.
 - **Testnet only.** Testnet XLM has no monetary value.

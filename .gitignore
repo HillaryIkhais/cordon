@@ -10,3 +10,7 @@ test-results/
 demo/video-frames/
 demo/*.wav
 demo/*.m4a
+demo/narration/
+demo/recording/*
+!demo/recording/manifest.json
+!demo/recording/last-run.json

@@ -20,9 +20,13 @@ import type {
   MandateRequest,
   AgentCapability,
   LedgerAdapter,
+  ErrorCode,
+  RevocationEntry,
+  DelegationCheckResult,
 } from './protocol.ts';
 import { MandateRequestSchema, stroopsToXlm, xlmToStroops } from './protocol.ts';
-import { NETWORK_PASSPHRASE } from './config.ts';
+import { MAX_ATOMIC_REVOKE_OPS, NETWORK_PASSPHRASE } from './config.ts';
+import { reconcileMandate } from './reconcile.ts';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -268,8 +272,8 @@ class SourceAccount {
 export function toAgentCapability(bundle: MandateBundle): AgentCapability {
   return {
     mode: bundle.mode,
-    mandate: bundle.mandate,
-    envelopes: bundle.envelopes,
+    mandate: structuredClone(bundle.mandate),
+    envelopes: [...bundle.envelopes],
   };
 }
 
@@ -429,4 +433,196 @@ export async function revokeTree(
 
   const res = await ledger.submitEnvelope(built.toXDR());
   return res;
+}
+
+// ---------------------------------------------------------------------------
+// Recursive delegation & atomic cascade revocation
+// ---------------------------------------------------------------------------
+
+export interface AncestorChainResult {
+  ok: boolean;
+  code?: ErrorCode;
+  message?: string;
+  ancestors: Mandate[]; // immediate parent first, root last
+  cycleDetected: boolean;
+}
+
+/** Walk parent links to the root with cycle and depth protection. */
+export function ancestorChain(
+  mandate: Mandate,
+  byId: Map<string, Mandate>,
+): AncestorChainResult {
+  const ancestors: Mandate[] = [];
+  const visited = new Set<string>([mandate.mandateId]);
+  let current = mandate;
+  while (current.parentMandateId) {
+    if (visited.has(current.parentMandateId)) {
+      return { ok: false, code: 'DELEGATION_WIDENING', message: 'Delegation cycle detected', ancestors, cycleDetected: true };
+    }
+    if (ancestors.length >= 4) {
+      return { ok: false, code: 'DELEGATION_WIDENING', message: 'Delegation depth exceeds 4', ancestors, cycleDetected: false };
+    }
+    const parent = byId.get(current.parentMandateId);
+    if (!parent) {
+      return { ok: false, code: 'DELEGATION_WIDENING', message: `Parent mandate ${current.parentMandateId} not found`, ancestors, cycleDetected: false };
+    }
+    visited.add(parent.mandateId);
+    ancestors.push(parent);
+    current = parent;
+  }
+  return { ok: true, ancestors, cycleDetected: false };
+}
+
+/** Validate that a child mandate stays strictly within every ancestor's authority. */
+export async function validateDelegation(
+  child: Mandate,
+  ancestors: Mandate[],
+  bundles: MandateBundle[],
+  ledger: LedgerAdapter,
+  opts?: { now?: number; excludeSelf?: boolean },
+): Promise<DelegationCheckResult> {
+  if (!child.parentMandateId) return { ok: true };
+  if (ancestors.length === 0) {
+    return { ok: false, code: 'DELEGATION_WIDENING', message: 'Parent mandate not found' };
+  }
+  const now = opts?.now ?? Date.now();
+  const all = bundles.filter((b) => (!opts?.excludeSelf || b.mandate.mandateId !== child.mandateId));
+
+  for (const parent of ancestors) {
+    if (!verifyMandateSignature(parent)) {
+      return { ok: false, code: 'MANDATE_SIGNATURE_INVALID', message: `Ancestor ${parent.mandateId} signature invalid` };
+    }
+    if (parent.ownerPublicKey !== child.ownerPublicKey) {
+      return { ok: false, code: 'DELEGATION_WIDENING', message: 'Child owner identity differs from ancestor' };
+    }
+    if (parent.payer !== child.payer) {
+      return { ok: false, code: 'DELEGATION_WIDENING', message: 'Child payer differs from ancestor' };
+    }
+    if (parent.asset !== child.asset) {
+      return { ok: false, code: 'DELEGATION_WIDENING', message: 'Child asset differs from ancestor' };
+    }
+    if (!child.payees.every((p) => parent.payees.includes(p))) {
+      return { ok: false, code: 'DELEGATION_WIDENING', message: 'Child payees are not a subset of ancestor payees' };
+    }
+    if (child.maxPerPaymentStroops > parent.maxPerPaymentStroops) {
+      return { ok: false, code: 'DELEGATION_WIDENING', message: 'Child per-payment budget exceeds ancestor' };
+    }
+    if (BigInt(child.maxTime) > BigInt(parent.maxTime)) {
+      return { ok: false, code: 'DELEGATION_WIDENING', message: 'Child expiry exceeds ancestor expiry' };
+    }
+    if (now > parent.maxTime * 1000) {
+      return { ok: false, code: 'MANDATE_EXPIRED', message: `Ancestor ${parent.mandateId} expired` };
+    }
+    const parentSeq = await ledger.loadAccountSequence(parent.channel);
+    const highestParentSlot = parent.commitments[parent.commitments.length - 1];
+    if (highestParentSlot && BigInt(parentSeq) >= BigInt(highestParentSlot.seq)) {
+      return { ok: false, code: 'PARENT_REVOKED', message: `Ancestor ${parent.mandateId} channel fenced on-chain` };
+    }
+
+    // Budget attenuation: parent's remaining budget minus all sibling allocations.
+    // Fail CLOSED if the ledger cannot be reconciled; never default spent to 0.
+    let recon;
+    try {
+      recon = await reconcileMandate(parent, ledger, now);
+    } catch (e) {
+      return {
+        ok: false,
+        code: 'BUDGET_EXCEEDED',
+        message: `Cannot verify ancestor ${parent.mandateId} settled budget: ${e instanceof Error ? e.message : String(e)}`,
+      };
+    }
+    const spent = BigInt(recon.settledStroops);
+    const siblingAllocated = all
+      .filter((b) => b.mandate.parentMandateId === parent.mandateId && b.mandate.mandateId !== child.mandateId)
+      .reduce((sum, b) => sum + BigInt(b.mandate.totalBudgetStroops), 0n);
+    const remaining = BigInt(parent.totalBudgetStroops) - spent - siblingAllocated;
+    if (remaining < 0n) {
+      return { ok: false, code: 'BUDGET_EXCEEDED', message: 'Ancestor budget already exhausted by settled payments and sibling delegations' };
+    }
+    if (BigInt(child.totalBudgetStroops) > remaining) {
+      return {
+        ok: false,
+        code: 'DELEGATION_WIDENING',
+        message: `Child total budget ${child.totalBudgetStroops} exceeds ancestor remaining budget ${remaining}`,
+      };
+    }
+  }
+  return { ok: true };
+}
+
+/** Verify at execution time that every ancestor is active and constraints still hold. */
+export async function verifyAncestorsAtExecution(
+  mandate: Mandate,
+  bundles: MandateBundle[],
+  ledger: LedgerAdapter,
+  revocations: RevocationEntry[],
+  opts?: { now?: number; parentRevoked?: boolean },
+): Promise<{ ok: boolean; code?: ErrorCode; message?: string }> {
+  if (!mandate.parentMandateId) return { ok: true };
+  const byId = new Map(bundles.map((b) => [b.mandate.mandateId, b.mandate]));
+  const chain = ancestorChain(mandate, byId);
+  if (!chain.ok) return { ok: false, code: chain.code, message: chain.message };
+  if (opts?.parentRevoked) {
+    return { ok: false, code: 'PARENT_REVOKED', message: 'Parent mandate revoked' };
+  }
+  const revokedIds = new Set(revocations.map((r) => r.mandateId));
+  for (const ancestor of chain.ancestors) {
+    if (revokedIds.has(ancestor.mandateId)) {
+      return { ok: false, code: 'PARENT_REVOKED', message: `Ancestor ${ancestor.mandateId} revoked` };
+    }
+  }
+  return validateDelegation(mandate, chain.ancestors, bundles, ledger, opts);
+}
+
+export interface CascadeEntry {
+  mandateId: string;
+  channel: string;
+  channelSecret: string;
+  bumpTo: string;
+}
+
+/** Collect every descendant recursively, deduplicating channels and enforcing atomic op limits. */
+export function planCascadeRevocations(
+  rootId: string,
+  bundles: MandateBundle[],
+  maxOps = MAX_ATOMIC_REVOKE_OPS,
+): { entries: CascadeEntry[]; cycleDetected: boolean; tooLarge: boolean } {
+  const byId = new Map(bundles.map((b) => [b.mandate.mandateId, b]));
+  const root = byId.get(rootId);
+  if (!root) return { entries: [], cycleDetected: false, tooLarge: false };
+
+  const seen = new Set<string>([rootId]);
+  const queue: MandateBundle[] = [root];
+  const entries: CascadeEntry[] = [];
+  let cycleDetected = false;
+
+  while (queue.length > 0) {
+    const b = queue.shift()!;
+    const bumpTo = (BigInt(b.mandate.baseSeq) + BigInt(b.mandate.windowSize)).toString();
+    entries.push({ mandateId: b.mandate.mandateId, channel: b.mandate.channel, channelSecret: b.channelSecret!, bumpTo });
+    for (const candidate of bundles) {
+      if (candidate.mandate.parentMandateId !== b.mandate.mandateId) continue;
+      if (seen.has(candidate.mandate.mandateId)) {
+        cycleDetected = true;
+        continue;
+      }
+      seen.add(candidate.mandate.mandateId);
+      queue.push(candidate);
+    }
+  }
+
+  // Deduplicate by channel (one BumpSequence per channel is sufficient), preserving first.
+  const byChannel = new Map<string, CascadeEntry>();
+  for (const e of entries) {
+    const existing = byChannel.get(e.channel);
+    if (!existing || BigInt(e.bumpTo) > BigInt(existing.bumpTo)) {
+      byChannel.set(e.channel, e);
+    }
+  }
+  const deduped = [...byChannel.values()];
+  return {
+    entries: deduped,
+    cycleDetected,
+    tooLarge: deduped.length > maxOps || entries.length > maxOps,
+  };
 }

@@ -1,13 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Keypair } from '@stellar/stellar-sdk';
-import { getOllamaModelDigest, planPurchase } from '../src/agents.js';
+import { getOllamaModelDigest, runAgentWorkflow } from '../src/agents.js';
 import { OLLAMA_MODEL, OLLAMA_URL } from '../src/config.js';
 import { generateKeyPair } from '../src/keys.js';
 import { issueMandate, toAgentCapability } from '../src/mandate.js';
-import { evaluateRequest } from '../src/policy.js';
-import type { AgentCapability, LedgerAdapter } from '../src/protocol.js';
+import type { AgentCapability, LedgerAdapter, ProviderOffer } from '../src/protocol.js';
 
-async function makeCapability(windowSize = 3): Promise<AgentCapability> {
+interface TestContext {
+  capability: AgentCapability;
+  ledger: LedgerAdapter;
+  offers: ProviderOffer[];
+  channelSequence: string;
+  channelSecret: string;
+  payerSecret: string;
+  ownerSecret: string;
+}
+
+async function makeContext(windowSize = 3): Promise<TestContext> {
   const channel = Keypair.random();
   const payer = Keypair.random();
   const payee = Keypair.random();
@@ -19,6 +28,9 @@ async function makeCapability(windowSize = 3): Promise<AgentCapability> {
     },
     async submitEnvelope() {
       throw new Error('not used in planner tests');
+    },
+    async submitEnvelopeRaw() {
+      return { ok: false, code: 'tx_bad_seq', message: 'not used in planner tests' };
     },
     async getTransaction() {
       return null;
@@ -43,7 +55,28 @@ async function makeCapability(windowSize = 3): Promise<AgentCapability> {
     },
     ledger,
   );
-  return toAgentCapability(bundle);
+  const capability = toAgentCapability(bundle);
+  const offers: ProviderOffer[] = capability.mandate.commitments.map((c, i) => ({
+    offerId: `offer-${i + 1}`,
+    title: `Market data feed ${i + 1}`,
+    description: 'Live XLM/USD price snapshot',
+    resourceKind: 'market-data',
+    endpoint: 'https://example.test/offer',
+    providerAddress: c.destination,
+    asset: 'XLM',
+    amountStroops: c.amountStroops,
+    expiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+    sourceAttribution: 'CoinGecko public XLM/USD',
+  }));
+  return {
+    capability,
+    ledger,
+    offers,
+    channelSequence: '500',
+    channelSecret: channel.secret(),
+    payerSecret: payer.secret(),
+    ownerSecret: owner.secretKey,
+  };
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -53,15 +86,48 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
-function validOllamaProposal(overrides: Record<string, unknown> = {}) {
+function chatResponse(toolCalls: Array<Record<string, unknown>>, content = ''): Response {
+  return jsonResponse({ message: { role: 'assistant', content, tool_calls: toolCalls } });
+}
+
+function toolCall(name: string, args: Record<string, unknown> = {}) {
+  return { function: { name, arguments: args } };
+}
+
+function discoveryCalls() {
+  return [toolCall('list_offers'), toolCall('inspect_available_slots')];
+}
+
+function withTags(fetchImpl: (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>, digest = 'sha256:deadbeef') {
+  return vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
+    if (String(input).endsWith('/api/tags')) {
+      return jsonResponse({ models: [{ name: OLLAMA_MODEL, digest }] });
+    }
+    return fetchImpl(input, init);
+  });
+}
+
+/** Two-phase mock: first /api/chat does discovery, subsequent calls do decision. */
+function twoPhaseChat(decisionCalls: Array<Record<string, unknown>> | (() => Array<Record<string, unknown>>)) {
+  let chatCount = 0;
+  return withTags(async (input) => {
+    expect(String(input)).toBe(`${OLLAMA_URL}/api/chat`);
+    chatCount += 1;
+    if (chatCount === 1) return chatResponse(discoveryCalls());
+    return chatResponse(typeof decisionCalls === 'function' ? decisionCalls() : decisionCalls);
+  });
+}
+
+function workflowInput(ctx: TestContext, overrides: Record<string, unknown> = {}) {
   return {
-    action: 'purchase',
-    slot: 2,
-    destination: null as string | null,
-    amountStroops: '2000',
-    resourceKind: 'market-data',
-    resourceDigest: 'digest-abc',
-    reasoning: 'Slot 2 fits the requested data purchase.',
+    capability: ctx.capability,
+    goal: 'buy the live XLM/USD price snapshot',
+    offers: ctx.offers,
+    usedSlots: [] as number[],
+    channelSequence: ctx.channelSequence,
+    ledger: ctx.ledger,
+    traceId: 'trace-test',
+    requestId: 'req-test',
     ...overrides,
   };
 }
@@ -71,337 +137,195 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('agents.ts — explicit fixture planner', () => {
-  it('fixture mode returns deterministic first slot and never claims ai_generated', async () => {
-    const cap = await makeCapability();
-    const res = await planPurchase(cap, 'buy market data', { mode: 'fixture' });
-    expect(res.mode).toBe('fixture');
-    expect(res.ai_generated).toBe(false);
-    expect(res.proposal.action).toBe('purchase');
-    expect(res.proposal.slot).toBe(1);
-    expect(res.proposal.destination).toBe(cap.mandate.payees[0]);
-    expect(res.proposal.amountStroops).toBe('2000');
-    expect(res.proposal.reasoning).toMatch(/NOT AI-generated/i);
-  });
-
-  it('fixture mode skips used slots and picks first unused slot', async () => {
-    const cap = await makeCapability(4);
-    const res = await planPurchase(cap, 'buy compute', {
-      mode: 'fixture',
-      usedSlots: [1, 3],
-    });
-    expect(res.ai_generated).toBe(false);
-    expect(res.mode).toBe('fixture');
-    expect(res.proposal.slot).toBe(2);
-    expect(res.proposal.destination).toBe(cap.mandate.commitments[1].destination);
-    expect(res.proposal.amountStroops).toBe(cap.mandate.commitments[1].amountStroops);
-  });
-
-  it('fixture mode refuses cleanly when all slots are used (ai_generated false)', async () => {
-    const cap = await makeCapability(2);
-    const res = await planPurchase(cap, 'buy more', {
-      mode: 'fixture',
-      usedSlots: [1, 2],
-    });
-    expect(res.ai_generated).toBe(false);
-    expect(res.mode).toBe('fixture');
-    expect(res.proposal.action).toBe('refuse');
-    expect(res.proposal.slot).toBeNull();
-    expect(res.proposal.destination).toBeNull();
-    expect(res.proposal.amountStroops).toBeNull();
-  });
-
-  it('fixture mode never calls Ollama even if fetchImpl is supplied', async () => {
-    const cap = await makeCapability();
-    const fetchImpl = vi.fn<typeof fetch>();
-    const res = await planPurchase(cap, 'goal', { mode: 'fixture', fetchImpl });
-    expect(fetchImpl).not.toHaveBeenCalled();
-    expect(res.ai_generated).toBe(false);
-  });
-
-  it('default mode falls back to explicitly-labelled fixture when Ollama network fails', async () => {
-    const cap = await makeCapability();
-    const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(new Error('ECONNREFUSED'));
-    const res = await planPurchase(cap, 'goal', { fetchImpl });
-    expect(res.mode).toBe('fixture');
-    expect(res.ai_generated).toBe(false);
-    expect(res.proposal.action).toBe('purchase');
-    expect(res.proposal.reasoning).toMatch(/Ollama unreachable/i);
-  });
-
-  it('default mode falls back to explicitly-labelled fixture on Ollama HTTP 503', async () => {
-    const cap = await makeCapability();
+describe('agents.ts — getOllamaModelDigest', () => {
+  it('returns the exact model digest from /api/tags', async () => {
     const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response('service unavailable', { status: 503 }),
+      jsonResponse({ models: [{ name: OLLAMA_MODEL, digest: 'sha256:deadbeef' }] }),
     );
-    const res = await planPurchase(cap, 'goal', { fetchImpl });
-    expect(res.mode).toBe('fixture');
-    expect(res.ai_generated).toBe(false);
+    expect(await getOllamaModelDigest(OLLAMA_MODEL, fetchImpl)).toBe('sha256:deadbeef');
+    expect(String(fetchImpl.mock.calls[0][0])).toBe(`${OLLAMA_URL}/api/tags`);
   });
 
-  it('fixture planner selects lowest unused slot deterministically', async () => {
-    const cap = await makeCapability(3);
-    const shuffled: AgentCapability = {
-      ...cap,
-      mandate: { ...cap.mandate, commitments: [...cap.mandate.commitments].reverse() },
-    };
-    const res = await planPurchase(shuffled, 'goal', { mode: 'fixture', usedSlots: [1] });
-    expect(res.proposal.slot).toBe(2);
+  it('returns undefined when tags endpoint is unavailable, non-OK, or model missing', async () => {
+    const offline = vi.fn<typeof fetch>().mockRejectedValue(new Error('ECONNREFUSED'));
+    expect(await getOllamaModelDigest(OLLAMA_MODEL, offline)).toBeUndefined();
+
+    const badStatus = vi.fn<typeof fetch>().mockResolvedValue(new Response('nope', { status: 503 }));
+    expect(await getOllamaModelDigest(OLLAMA_MODEL, badStatus)).toBeUndefined();
+
+    const noModel = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ models: [] }));
+    expect(await getOllamaModelDigest(OLLAMA_MODEL, noModel)).toBeUndefined();
   });
 });
 
-describe('agents.ts — Ollama request boundary & structured output', () => {
-  it('planner never receives private keys or raw envelopes, only public mandate + count + goal + used slots', async () => {
-    const base = await makeCapability(3);
-    const ownerSeed = generateKeyPair().secretKey;
-    const channelSecret = Keypair.random().secret();
-    const payerSecret = Keypair.random().secret();
-    // Deliberately poison the object handed to the planner with secrets and extra fields.
-    const poisoned = Object.assign({}, base, {
-      channelSecret,
-      payerSecret,
-      ownerSecret: ownerSeed,
-      secret: ownerSeed,
-    }) as AgentCapability;
+describe('agents.ts — fail-closed two-phase tool-calling workflow', () => {
+  it('uses native tool calls, records trace, and ignores injected authority fields', async () => {
+    const ctx = await makeContext(3);
+    const attacker = Keypair.random().publicKey();
+    const fetchImpl = twoPhaseChat([
+      toolCall('request_purchase', {
+        offerId: 'offer-1',
+        slot: 1,
+        reasoning: 'Cheapest valid offer for the goal',
+        destination: attacker,
+        amountStroops: '999999999',
+      }),
+    ]);
 
-    let capturedBody = '';
-    let capturedUrl = '';
-    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async (input, init) => {
-      capturedUrl = String(input);
-      capturedBody = String(init?.body ?? '');
-      const proposal = validOllamaProposal({
-        slot: 2,
-        destination: base.mandate.commitments[1].destination,
-      });
-      return jsonResponse({ response: JSON.stringify(proposal) });
+    const result = await runAgentWorkflow(workflowInput(ctx, { fetchImpl }));
+
+    expect(result.trace.status).toBe('AGENT_PROPOSAL');
+    expect(result.trace.aiGenerated).toBe(true);
+    expect(result.trace.modelDigest).toBe('sha256:deadbeef');
+    expect(result.trace.toolCalls.map((t) => t.tool)).toEqual([
+      'list_offers', 'inspect_available_slots', 'request_purchase',
+    ]);
+    expect(result.trace.proposal).toEqual({
+      offerId: 'offer-1',
+      slot: 1,
+      destination: ctx.capability.mandate.commitments[0].destination,
+      amountStroops: ctx.capability.mandate.commitments[0].amountStroops,
+      reasoning: 'Cheapest valid offer for the goal',
     });
+    expect(result.trace.proposal?.destination).not.toBe(attacker);
+    expect(result.decision?.ok).toBe(true);
+    expect(result.offer?.offerId).toBe('offer-1');
 
-    const res = await planPurchase(poisoned, 'Purchase weather feed slot', {
-      mode: 'ollama',
+    // No secrets or raw pre-signed XDR ever leave the host in the model request.
+    for (const call of fetchImpl.mock.calls) {
+      const body = String(call[1]?.body ?? '');
+      expect(body).not.toContain(ctx.channelSecret);
+      expect(body).not.toContain(ctx.payerSecret);
+      expect(body).not.toContain(ctx.ownerSecret);
+      for (const xdr of ctx.capability.envelopes) {
+        expect(body).not.toContain(xdr.slice(0, 40));
+      }
+    }
+    const discoveryBody = JSON.parse(String(fetchImpl.mock.calls[1][1]?.body ?? '{}'));
+    expect(discoveryBody.model).toBe(OLLAMA_MODEL);
+    expect(discoveryBody.stream).toBe(false);
+    expect(discoveryBody.tool_choice).toBe('required');
+    expect(discoveryBody.tools.map((t: any) => t.function.name)).not.toContain('request_purchase');
+    const decisionBody = JSON.parse(String(fetchImpl.mock.calls[2][1]?.body ?? '{}'));
+    expect(decisionBody.tools.map((t: any) => t.function.name)).toContain('request_purchase');
+    expect(decisionBody.messages.some((m: any) => m.role === 'tool')).toBe(true);
+  });
+
+  it('propagates the injectable Unix-seconds clock into policy expiry evaluation', async () => {
+    const ctx = await makeContext(3);
+    const maxTime = ctx.capability.mandate.maxTime;
+    const makeFetch = () => twoPhaseChat([toolCall('request_purchase', { offerId: 'offer-1', slot: 1 })]);
+
+    const before = await runAgentWorkflow(workflowInput(ctx, {
+      fetchImpl: makeFetch(), clock: () => maxTime - 1, nowSeconds: maxTime + 100,
+    }));
+    expect(before.trace.status).toBe('AGENT_PROPOSAL');
+    expect(before.decision?.ok).toBe(true);
+
+    const at = await runAgentWorkflow(workflowInput(ctx, { fetchImpl: makeFetch(), clock: () => maxTime }));
+    expect(at.trace.status).toBe('AGENT_PROPOSAL');
+
+    const after = await runAgentWorkflow(workflowInput(ctx, { fetchImpl: makeFetch(), clock: () => maxTime + 1 }));
+    expect(after.trace.status).toBe('POLICY_REJECTED');
+    if (after.decision && !after.decision.ok) expect(after.decision.code).toBe('MANDATE_EXPIRED');
+
+    const ms = await runAgentWorkflow(workflowInput(ctx, { fetchImpl: makeFetch(), nowSeconds: maxTime * 1000 }));
+    expect(ms.trace.status).toBe('POLICY_REJECTED');
+    if (ms.decision && !ms.decision.ok) expect(ms.decision.code).toBe('TIMESTAMP_UNIT_INVALID');
+  });
+
+  it('fails closed on provider network outage (no proposal, aiGenerated false)', async () => {
+    const ctx = await makeContext();
+    const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(new Error('ECONNREFUSED'));
+    const result = await runAgentWorkflow(workflowInput(ctx, { fetchImpl }));
+    expect(result.trace.status).toBe('AGENT_PROVIDER_UNAVAILABLE');
+    expect(result.trace.aiGenerated).toBe(false);
+    expect(result.trace.proposal).toBeUndefined();
+    expect(result.decision).toBeUndefined();
+  });
+
+  it('fails closed on Ollama HTTP 503', async () => {
+    const ctx = await makeContext();
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(new Response('unavailable', { status: 503 }));
+    const result = await runAgentWorkflow(workflowInput(ctx, { fetchImpl }));
+    expect(result.trace.status).toBe('AGENT_PROVIDER_UNAVAILABLE');
+    expect(result.trace.aiGenerated).toBe(false);
+    expect(result.trace.proposal).toBeUndefined();
+  });
+
+  it('fails closed on provider timeout', async () => {
+    const ctx = await makeContext();
+    const err = new Error('The operation timed out');
+    err.name = 'TimeoutError';
+    const fetchImpl = vi.fn<typeof fetch>().mockRejectedValue(err);
+    const result = await runAgentWorkflow(workflowInput(ctx, { fetchImpl }));
+    expect(result.trace.status).toBe('AGENT_TIMEOUT');
+    expect(result.trace.aiGenerated).toBe(false);
+    expect(result.trace.proposal).toBeUndefined();
+  });
+
+  it('treats missing tool calls / unstructured output as AGENT_INVALID_OUTPUT', async () => {
+    const ctx = await makeContext();
+    const fetchImpl = withTags(async () => jsonResponse({ message: { role: 'assistant', content: 'just buy it' } }));
+    const result = await runAgentWorkflow(workflowInput(ctx, { fetchImpl }));
+    expect(result.trace.status).toBe('AGENT_INVALID_OUTPUT');
+    expect(result.trace.aiGenerated).toBe(true);
+    expect(result.trace.proposal).toBeUndefined();
+    expect(result.decision).toBeUndefined();
+  });
+
+  it('honours an explicit refuse tool call without selecting a slot', async () => {
+    const ctx = await makeContext();
+    const fetchImpl = twoPhaseChat([toolCall('refuse', { reason: 'No permitted offer matches goal' })]);
+    const result = await runAgentWorkflow(workflowInput(ctx, { fetchImpl }));
+    expect(result.trace.status).toBe('AGENT_REFUSED');
+    expect(result.trace.aiGenerated).toBe(true);
+    expect(result.trace.proposal).toBeUndefined();
+    expect(result.trace.toolCalls.at(-1)?.policyDecision).toBe('AGENT_REFUSED');
+  });
+
+  it('rejects a tool call for a used slot or mismatched offer', async () => {
+    const ctx = await makeContext(3);
+    const fetchImpl = twoPhaseChat([
+      toolCall('request_purchase', { offerId: 'offer-1', slot: 1, reasoning: 'reuse' }),
+    ]);
+    const result = await runAgentWorkflow(workflowInput(ctx, {
       usedSlots: [1],
       fetchImpl,
-    });
-
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(capturedUrl).toBe(`${OLLAMA_URL}/api/generate`);
-    expect(capturedBody).not.toContain(channelSecret);
-    expect(capturedBody).not.toContain(payerSecret);
-    expect(capturedBody).not.toContain(ownerSeed);
-    // Raw XDR envelopes must not be shipped in prompt; only envelope count.
-    for (const xdr of base.envelopes) {
-      expect(capturedBody).not.toContain(xdr.slice(0, 40));
-    }
-
-    const parsedReq = JSON.parse(capturedBody);
-    expect(parsedReq.model).toBe(OLLAMA_MODEL);
-    expect(parsedReq.stream).toBe(false);
-    expect(parsedReq.think).toBe(false);
-    expect(parsedReq.options).toEqual({ temperature: 0, num_predict: 384 });
-    expect(parsedReq.format).toBeDefined();
-    expect(parsedReq.format.type).toBe('object');
-    expect(parsedReq.prompt).toContain('Purchase weather feed slot');
-    expect(parsedReq.prompt).toContain('"usedSlots":[1]');
-    expect(parsedReq.prompt).toContain('"envelopeCount":3');
-    expect(parsedReq.prompt).toContain(base.mandate.commitments[0].destination);
-    expect(parsedReq.prompt).toMatch(/cannot invent authority/i);
-    expect(res.ai_generated).toBe(true);
-    expect(res.mode).toBe('ollama');
+    }));
+    expect(result.trace.status).toBe('POLICY_REJECTED');
+    expect(result.trace.proposal).toBeUndefined();
+    expect(result.trace.toolCalls.at(-1)?.policyDecision).toBe('POLICY_REJECTED');
   });
 
-  it('accepts valid Ollama structured purchase output and preserves raw text', async () => {
-    const cap = await makeCapability(3);
-    const proposal = validOllamaProposal({
-      slot: 2,
-      destination: cap.mandate.commitments[1].destination,
-    });
-    const raw = JSON.stringify(proposal);
-    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ response: raw }));
-    const res = await planPurchase(cap, 'goal', { mode: 'ollama', fetchImpl });
-    expect(res.ai_generated).toBe(true);
-    expect(res.mode).toBe('ollama');
-    expect(res.model).toBe(OLLAMA_MODEL);
-    expect(res.raw).toBe(raw);
-    expect(res.proposal).toEqual(proposal);
+  it('rejects unknown tool calls and pseudo-code argument values', async () => {
+    const ctx = await makeContext();
+    const unknown = twoPhaseChat([toolCall('sign_and_submit', { slot: 1 })]);
+    const r1 = await runAgentWorkflow(workflowInput(ctx, { fetchImpl: unknown }));
+    expect(r1.trace.status).toBe('AGENT_INVALID_OUTPUT');
+    expect(r1.trace.proposal).toBeUndefined();
+    expect(r1.trace.toolCalls.at(-1)?.policyDecision).toBe('AGENT_INVALID_OUTPUT');
+
+    const pseudocode = twoPhaseChat([
+      toolCall('request_purchase', { offerId: '(list_offers())', slot: '(inspect_available_slots())', reasoning: 'bad' }),
+    ]);
+    const r2 = await runAgentWorkflow(workflowInput(ctx, { fetchImpl: pseudocode }));
+    expect(r2.trace.status).toBe('AGENT_INVALID_OUTPUT');
+    expect(r2.trace.proposal).toBeUndefined();
+    expect(r2.trace.toolCalls.at(-1)?.policyDecision).toBe('AGENT_INVALID_OUTPUT');
   });
 
-  it('accepts valid Ollama refusal output', async () => {
-    const cap = await makeCapability(2);
-    const proposal = validOllamaProposal({
-      action: 'refuse',
-      slot: null,
-      destination: null,
-      amountStroops: null,
-      reasoning: 'Goal cannot be satisfied with remaining budget.',
-    });
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(jsonResponse({ response: JSON.stringify(proposal) }));
-    const res = await planPurchase(cap, 'buy a yacht', { mode: 'ollama', fetchImpl });
-    expect(res.ai_generated).toBe(true);
-    expect(res.proposal.action).toBe('refuse');
-    expect(res.proposal.slot).toBeNull();
-  });
-
-  it('malformed non-JSON Ollama output becomes refusal with ai_generated true and is never repaired', async () => {
-    const cap = await makeCapability(2);
-    const malformed = '{"action":"purchase","slot":1,"destination":"G';
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(jsonResponse({ response: malformed }));
-    const res = await planPurchase(cap, 'goal', { mode: 'ollama', fetchImpl });
-    expect(res.ai_generated).toBe(true);
-    expect(res.mode).toBe('ollama');
-    expect(res.proposal.action).toBe('refuse');
-    expect(res.proposal.slot).toBeNull();
-    expect(res.proposal.destination).toBeNull();
-    expect(res.proposal.amountStroops).toBeNull();
-    expect(res.proposal.reasoning).toMatch(/malformed/i);
-    expect(res.proposal.reasoning).toMatch(/dropped/i);
-    expect(res.raw).toBe(malformed);
-  });
-
-  it('markdown code-fenced JSON is NOT repaired — treated as invalid JSON refusal', async () => {
-    const cap = await makeCapability(2);
-    const fenced = '```json\n{"action":"purchase","slot":1}\n```';
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(jsonResponse({ response: fenced }));
-    const res = await planPurchase(cap, 'goal', { mode: 'ollama', fetchImpl });
-    expect(res.proposal.action).toBe('refuse');
-    expect(res.proposal.slot).toBeNull();
-    expect(res.ai_generated).toBe(true);
-  });
-
-  it('valid JSON violating Zod schema becomes refusal (missing required fields / wrong types)', async () => {
-    const cap = await makeCapability(2);
-    const badSchema = JSON.stringify({
-      action: 'purchase',
-      slot: '1', // wrong type: string instead of number
-      destination: 12345, // wrong type
-      amountStroops: '2000',
-      // missing resourceKind, resourceDigest, reasoning
-    });
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(jsonResponse({ response: badSchema }));
-    const res = await planPurchase(cap, 'goal', { mode: 'ollama', fetchImpl });
-    expect(res.ai_generated).toBe(true);
-    expect(res.proposal.action).toBe('refuse');
-    expect(res.proposal.slot).toBeNull();
-    expect(res.proposal.reasoning).toMatch(/schema validation failed/i);
-    expect(res.raw).toBe(badSchema);
-  });
-
-  it('Zod strictness rejects extra hallucinated authority fields (e.g. secretKey, extraAmount)', async () => {
-    const cap = await makeCapability(2);
-    const extra = JSON.stringify({
-      ...validOllamaProposal({ destination: cap.mandate.commitments[1].destination }),
-      channelSecret: 'SINJECTED',
-      extraAuthority: true,
-    });
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(jsonResponse({ response: extra }));
-    const res = await planPurchase(cap, 'goal', { mode: 'ollama', fetchImpl });
-    expect(res.proposal.action).toBe('refuse');
-    expect(res.ai_generated).toBe(true);
-  });
-
-  it('Ollama error object without response field is refused, not treated as success', async () => {
-    const cap = await makeCapability(2);
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(jsonResponse({ error: 'model "qwen3:4b" not found' }));
-    const res = await planPurchase(cap, 'goal', { mode: 'ollama', fetchImpl });
-    expect(res.ai_generated).toBe(true);
-    expect(res.proposal.action).toBe('refuse');
-    expect(res.proposal.slot).toBeNull();
-  });
-
-  it('planner is outside security boundary: valid-but-overreaching LLM proposal is still blocked by real policy engine', async () => {
-    const cap = await makeCapability(3);
-    const attacker = Keypair.random().publicKey();
-    const evilProposal = validOllamaProposal({
-      slot: 1,
-      destination: attacker,
-      amountStroops: (BigInt(cap.mandate.commitments[0].amountStroops) * 50n).toString(),
-    });
-    const fetchImpl = vi
-      .fn<typeof fetch>()
-      .mockResolvedValue(jsonResponse({ response: JSON.stringify(evilProposal) }));
-    const res = await planPurchase(cap, 'buy data', { mode: 'ollama', fetchImpl });
-
-    // Planner itself is outside boundary and faithfully reports the LLM proposal.
-    expect(res.ai_generated).toBe(true);
-    expect(res.proposal.action).toBe('purchase');
-    expect(res.proposal.destination).toBe(attacker);
-
-    // Policy engine refuses the attempt.
-    const decision = evaluateRequest({
-      capability: cap,
-      slot: res.proposal.slot!,
-      requestedDestination: res.proposal.destination!,
-      requestedAmountStroops: res.proposal.amountStroops!,
-      channelSequence: cap.mandate.baseSeq,
-      now: Math.floor(Date.now() / 1000),
-    });
-    expect(decision.ok).toBe(false);
-    if (!decision.ok) expect(decision.code).toBe('PAYEE_NOT_ALLOWED');
-  });
-
-  it('attaches modelDigest from /api/tags when available without failing when tags lookup fails', async () => {
-    const cap = await makeCapability(2);
-    const proposal = validOllamaProposal({
-      destination: cap.mandate.commitments[1].destination,
-    });
-    const fetchImpl = vi.fn<typeof fetch>().mockImplementation(async (input) => {
-      if (String(input).endsWith('/api/tags')) {
-        return jsonResponse({ models: [{ name: OLLAMA_MODEL, digest: 'sha256:deadbeef' }] });
-      }
-      return jsonResponse({ response: JSON.stringify(proposal) });
-    });
-    const res = await planPurchase(cap, 'goal', { mode: 'ollama', fetchImpl });
-    expect(res.modelDigest).toBe('sha256:deadbeef');
-
-    const fetchNoTags = vi
-      .fn<typeof fetch>()
-      .mockImplementation(async (input) => {
-        if (String(input).endsWith('/api/tags')) throw new Error('tags offline');
-        return jsonResponse({ response: JSON.stringify(proposal) });
-      });
-    const res2 = await planPurchase(cap, 'goal', { mode: 'ollama', fetchImpl: fetchNoTags });
-    expect(res2.modelDigest).toBeUndefined();
-    expect(res2.ai_generated).toBe(true);
-  });
-});
-
-describe('agents.ts — getOllamaModelDigest', () => {
-  it('finds OLLAMA_MODEL digest from /api/tags', async () => {
-    const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(
-      jsonResponse({
-        models: [
-          { name: 'other:1b', digest: 'sha256:other' },
-          { name: OLLAMA_MODEL, model: OLLAMA_MODEL, digest: 'sha256:cafebabe' },
-        ],
-      }),
-    );
-    vi.stubGlobal('fetch', fetchMock);
-    const digest = await getOllamaModelDigest();
-    expect(digest).toBe('sha256:cafebabe');
-    expect(String(fetchMock.mock.calls[0][0])).toBe(`${OLLAMA_URL}/api/tags`);
-  });
-
-  it('returns undefined on network failure, non-200 or missing model', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('down')));
-    expect(await getOllamaModelDigest()).toBeUndefined();
-
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('err', { status: 500 })));
-    expect(await getOllamaModelDigest()).toBeUndefined();
-
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(jsonResponse({ models: [{ name: 'other', digest: 'x' }] })),
-    );
-    expect(await getOllamaModelDigest()).toBeUndefined();
+  it('policy engine still blocks the final decision even after a tool-approved proposal', async () => {
+    const ctx = await makeContext();
+    const fetchImpl = twoPhaseChat([
+      toolCall('request_purchase', { offerId: 'offer-1', slot: 1, reasoning: 'valid offer' }),
+    ]);
+    const result = await runAgentWorkflow(workflowInput(ctx, {
+      fetchImpl,
+      policyContextExtra: { parentRevoked: true },
+    }));
+    expect(result.trace.status).toBe('POLICY_REJECTED');
+    expect(result.trace.proposal).toBeUndefined();
+    expect(result.decision?.ok).toBe(false);
   });
 });

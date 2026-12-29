@@ -5,8 +5,8 @@
 - 11-step deterministic policy engine, BigInt stroop arithmetic, canonical hashes + Ed25519 signatures
 - Canonical signed receipts, independent Horizon verifier, definitive slot reconciliation
 - Atomic parent + child `BumpSequence` cascade revocation
-- Real Ollama `qwen3:4b` structured-output planner outside the security boundary
-- Live Security Lab (13 adversarial attacks), typed SDK, CLI verifier, web app
+- Real Ollama `llama3.2:latest` native tool-calling planner outside the security boundary
+- Live Security Lab (12 executed/12 blocked adversarial attacks, 1 honestly skipped), typed SDK, CLI verifier, web app, live CoinGecko provider delivery with signed receipts
 
 ## Next (post-hackathon)
 1. Owner-side passkey / HSM signing so the operator never has raw seed material on the server.

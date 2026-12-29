@@ -1,0 +1,222 @@
+{
+  "sourceRecording": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/page@95cb21d4e7e9f6d72bc7fd8eda7936f7.webm",
+  "mandateId": "18a2ac55968b05532531840a17d961e911ae3f873a0b872e1e8a87c94ead38b7",
+  "txHash": "5ff854703e693ae5152b4cc4aa8b17761c13adc092d0af756853ca29b380e16a",
+  "ledger": 6503315,
+  "timeline": [
+    {
+      "name": "open-app",
+      "t": 1.71
+    },
+    {
+      "name": "product-architecture",
+      "t": 9.84
+    },
+    {
+      "name": "issue-mandate",
+      "t": 14.61
+    },
+    {
+      "name": "mandate-issued",
+      "t": 26.16
+    },
+    {
+      "name": "sequence-window",
+      "t": 27.96
+    },
+    {
+      "name": "agent-proposal",
+      "t": 33.01
+    },
+    {
+      "name": "run-agent",
+      "t": 59.36
+    },
+    {
+      "name": "settled tx=5ff854703e693ae5152b4cc4aa8b17761c13adc092d0af756853ca29b380e16a ledger=6503315",
+      "t": 85.84
+    },
+    {
+      "name": "open-stellar-expert",
+      "t": 88.34
+    },
+    {
+      "name": "attack-suite",
+      "t": 102.09
+    },
+    {
+      "name": "lab: Attack suite complete: 12 blocked, 0 failed, 1 skipped (of 13 total).",
+      "t": 107.45
+    },
+    {
+      "name": "revoke",
+      "t": 110.45
+    },
+    {
+      "name": "revoke: Revocation submitted \u00b7 ledger 6503322 \u00b7 60f956a5715a\u2026a1dba4e910 \u00b7 reconciliation updated.",
+      "t": 117.55
+    },
+    {
+      "name": "verify",
+      "t": 121.93
+    },
+    {
+      "name": "verify: Verification passed: all checks satisfied.",
+      "t": 122.55
+    },
+    {
+      "name": "complete",
+      "t": 129.11
+    }
+  ],
+  "beats": [
+    {
+      "id": "p01",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/p01.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/p01.m4a",
+      "text": "An AI agent needs to pay for something. The easy option is to hand it a wallet key. But that key can do far more than the task requires \u2014 and once it is out, there is no fine-grained way to take just one spending decision back.",
+      "tailPad": 0.9
+    },
+    {
+      "id": "p02",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/p02.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/p02.m4a",
+      "text": "Cordon takes a different approach. The owner signs a finite set of payment envelopes on a dedicated Stellar channel account. Each envelope is fixed to one destination, one amount and one expiry. The agent receives the envelopes, never the private key.",
+      "tailPad": 0.9
+    },
+    {
+      "id": "p03",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/p03.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/p04.m4a",
+      "text": "Here the owner issues a live testnet mandate: a fixed payment amount, a finite sequence window and a fixed recipient. Every slot is a pre-signed transaction at the next channel sequence number, with a commitment hash bound into its MemoHash. Testnet XLM has no monetary value.",
+      "tailPad": 0.9
+    },
+    {
+      "id": "p04",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/p04.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/p03.m4a",
+      "text": "The model proposes a purchase. It sits outside the security boundary. A deterministic policy engine checks that proposal against the signed mandate, and Stellar itself enforces the transaction authority. Sequence numbers belong to the channel source account, and no server flag can enlarge what the envelopes permit.",
+      "tailPad": 0.9
+    },
+    {
+      "id": "p05",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/p05.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/p05.m4a",
+      "text": "First, the agent runs without spending authority to execute. It receives a real goal, discovers a provider offer, inspects its permitted slots and emits native tool calls. The model chooses an offer and a slot. The host resolves every payment field from the signed mandate and the provider quote \u2014 the model cannot invent a destination or an amount.",
+      "tailPad": 0.9
+    },
+    {
+      "id": "p06",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/p06.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/p06.m4a",
+      "text": "Now the autonomous agent executes. The deterministic policy approves the exact envelope, and Stellar confirms the payment in a real ledger. The provider independently checks settlement, then releases a live CoinGecko XLM/USD market snapshot with a signed delivery receipt.",
+      "tailPad": 0.9
+    },
+    {
+      "id": "p07",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/p07.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/p07.m4a",
+      "text": "Anyone can open the transaction hash on Stellar Expert and confirm the channel source, the exact sequence number, the MemoHash commitment, the payment operation and the ledger. The receipt does not merely claim the hash; verification checks the real Horizon transaction against the signed mandate.",
+      "tailPad": 0.9
+    },
+    {
+      "id": "p08",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/p08.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/p08.m4a",
+      "text": "Cordon's security lab runs thirteen named attacks. Twelve are executed and blocked with exact policy error codes; one on-chain replay is honestly skipped in the suite and proven separately by Horizon's tx-bad-seq response. No widened amount or substituted destination ever reaches the ledger.",
+      "tailPad": 0.9
+    },
+    {
+      "id": "p09",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/p09.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/p09.m4a",
+      "text": "The owner now executes BumpSequence. The sequence fence advances on-chain, so every unspent envelope becomes permanently invalid, while the already-settled payment stays settled. Sequence ordering and the shared revocation window are Stellar rules, not Cordon promises.",
+      "tailPad": 0.9
+    },
+    {
+      "id": "p10",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/p10.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/p10.m4a",
+      "text": "Finally, Cordon reconciles the channel history and verifies the receipt: owner signature, Cordon service auditor signature, provider delivery signature, commitment hash, MemoHash, destination, amount and ledger settlement. The auditor key is a disclosed service-side attestation, not owner-signed. Cordon gives agents enough authority to pay, and no more. github.com/HillaryIkhais/cordon. Stellar testnet only \u2014 no monetary value.",
+      "tailPad": 0.9
+    },
+    {
+      "id": "s01",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/s01.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/s01.m4a",
+      "text": "Autonomous agents need spending authority on Stellar, but a wallet key grants permanent, unbounded authority. Cordon replaces the key with a finite set of pre-signed payment envelopes.",
+      "tailPad": 0.4
+    },
+    {
+      "id": "s02",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/s02.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/s02.m4a",
+      "text": "The owner issues a mandate on a dedicated channel account. Each slot is a signed Stellar transaction with a fixed destination, a fixed amount, an expiry, and a 32-byte commitment hash carried in MemoHash.",
+      "tailPad": 0.4
+    },
+    {
+      "id": "s03",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/s03.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/s03.m4a",
+      "text": "Every envelope targets the next sequence number of that channel source account. Stellar requires strictly sequential transactions, so a single BumpSequence from the owner can fence every unused slot at once \u2014 all or nothing, on-chain.",
+      "tailPad": 0.4
+    },
+    {
+      "id": "s04",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/s04.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/s04.m4a",
+      "text": "Here is a real testnet payment from this session. The agent holds no private key; the host submits the exact signed envelope after deterministic policy approval, and Horizon confirms it on the ledger.",
+      "tailPad": 0.4
+    },
+    {
+      "id": "s05",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/s05.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/s05.m4a",
+      "text": "You can verify the transaction hash independently on Stellar Expert: channel source, exact sequence number, MemoHash commitment, payment operation, asset, destination, amount and time bounds.",
+      "tailPad": 0.4
+    },
+    {
+      "id": "s06",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/s06.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/s06.m4a",
+      "text": "Now the owner broadcasts BumpSequence. Unspent envelopes are fenced on-chain, while settled payments remain settled. Replaying an unused envelope returns Horizon's exact tx-bad-seq error \u2014 enforced by the network.",
+      "tailPad": 0.4
+    },
+    {
+      "id": "s07",
+      "video": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/beats/s07.mp4",
+      "narration": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/narration/s07.m4a",
+      "text": "Every receipt is checked against Horizon, the signed mandate, the disclosed service auditor key, and the provider's delivery signature. Keyless agent execution, sequence-fenced authority, on-chain revocation, independent payment reconciliation \u2014 Cordon. Stellar testnet only, no monetary value.",
+      "tailPad": 0.4
+    }
+  ],
+  "cuts": [
+    {
+      "name": "cordon-demo-technical",
+      "beats": [
+        "p01",
+        "p02",
+        "p03",
+        "p04",
+        "p05",
+        "p06",
+        "p07",
+        "p08",
+        "p09",
+        "p10"
+      ]
+    },
+    {
+      "name": "cordon-demo-stellar",
+      "beats": [
+        "s01",
+        "s02",
+        "s03",
+        "s04",
+        "s05",
+        "s06",
+        "s07"
+      ]
+    }
+  ]
+}

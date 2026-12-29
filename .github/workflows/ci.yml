@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: Typecheck, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Audit (production deps)
+        run: npm audit --omit=dev
+
+  e2e-fixture:
+    name: Browser E2E (fixture mode)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CORDON_MODE: fixture
+      PORT: 8787
+      BASE_URL: http://127.0.0.1:8787
+      # Distinct, non-secret test-only signing seeds (NOT production secrets).
+      # 64-hex-char values; intentionally fixed test-only identities (not real secrets).
+      CORDON_OWNER_SECRET: "1111111111111111111111111111111111111111111111111111111111111111"
+      CORDON_AUDITOR_SECRET: "2222222222222222222222222222222222222222222222222222222222222222"
+      CORDON_PROVIDER_SECRET: "3333333333333333333333333333333333333333333333333333333333333333"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build web assets
+        run: npm run build
+
+      - name: Start fixture server
+        run: |
+          npx tsx src/server.ts > /tmp/cordon-server.log 2>&1 &
+          echo $! > /tmp/cordon-server.pid
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8787/api/health > /dev/null; then
+              echo "Server ready"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Server failed to start"
+          cat /tmp/cordon-server.log
+          exit 1
+
+      - name: Run Playwright browser E2E
+        run: npx playwright test tests/e2e/browser.spec.ts --reporter=line
+
+      - name: Upload server log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fixture-server-log
+          path: /tmp/cordon-server.log
+          if-no-files-found: ignore
+
+      - name: Stop server
+        if: always()
+        run: |
+          if [ -f /tmp/cordon-server.pid ]; then
+            kill "$(cat /tmp/cordon-server.pid)" || true
+          fi

@@ -81,6 +81,10 @@ class InMemoryLedger implements LedgerAdapter {
     return { hash, ledger };
   }
 
+  async submitEnvelopeRaw(xdr: string) {
+    return { ok: true, ...(await this.submitEnvelope(xdr)) };
+  }
+
   async getTransaction(hash: string): Promise<LedgerTxFact | null> {
     return this.submitted.find((s) => s.hash === hash)?.fact ?? null;
   }

@@ -1,21 +1,12 @@
-import {
-  Keypair,
-  Asset,
-  BASE_FEE,
-  Memo,
-  Networks,
-  Operation,
-  TransactionBuilder,
-  Horizon,
-} from '@stellar/stellar-sdk';
-import { issueMandate, toAgentCapability, parseEnvelope, revokeTree, revokeMandate } from '../src/mandate.ts';
+import { Keypair } from '@stellar/stellar-sdk';
+import { issueMandate, toAgentCapability, revokeTree } from '../src/mandate.ts';
 import { evaluateRequest } from '../src/policy.ts';
 import { StellarTestnetAdapter } from '../src/ledger.ts';
-import { buildReceipt, computeReceiptId, verifyReceiptSignature } from '../src/receipts.ts';
+import { buildReceipt } from '../src/receipts.ts';
 import { verifyReceipt } from '../src/verifier.ts';
 import { reconcileMandate } from '../src/reconcile.ts';
 import { runAttackSuite } from '../src/attacks.ts';
-import { generateKeyPair, signObject } from '../src/keys.ts';
+import { generateKeyPair, assertDistinctIdentities } from '../src/keys.ts';
 import { HORIZON_URL } from '../src/config.ts';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -34,8 +25,8 @@ async function friendbot(addr: string, tries = 5) {
   throw new Error(`Friendbot failed for ${addr}`);
 }
 
-async function backoff(fn: () => Promise<any>, tries = 6) {
-  let last: any;
+async function backoff<T>(fn: () => Promise<T>, tries = 6): Promise<T> {
+  let last: unknown;
   for (let i = 0; i < tries; i++) {
     try { return await fn(); } catch (e) { last = e; await SLEEP(1500 * (i + 1)); }
   }
@@ -44,15 +35,25 @@ async function backoff(fn: () => Promise<any>, tries = 6) {
 
 async function main() {
   const outDir = path.join(process.cwd(), 'evidence', 'testnet');
-  fs.mkdir(outDir, { recursive: true });
+  await fs.mkdir(outDir, { recursive: true });
 
   const ledger = new StellarTestnetAdapter(HORIZON_URL);
-  const horizon = new Horizon.Server(HORIZON_URL);
 
-  const owner = generateKeyPair(); // hex Ed25519 signing seed
+  // Three distinct Ed25519 signing identities: owner (mandates), auditor
+  // (service-side receipt attestation), provider (resource delivery receipt).
+  const owner = generateKeyPair();
+  const auditor = generateKeyPair();
+  const provider = generateKeyPair();
+  assertDistinctIdentities({
+    owner: owner.publicKey,
+    auditor: auditor.publicKey,
+    provider: provider.publicKey,
+  });
   console.log('ownerPublicKey', owner.publicKey);
+  console.log('auditorPublicKey', auditor.publicKey);
+  console.log('providerPublicKey', provider.publicKey);
 
-  // 1 create accounts
+  // 1 create accounts on Stellar testnet via Friendbot
   const channel = Keypair.random();
   const payer = Keypair.random();
   const payee = Keypair.random();
@@ -85,7 +86,7 @@ async function main() {
     { now: nowMs, policySigner: owner },
   );
   const parentCap = toAgentCapability(parentBundle);
-  fs.writeFile(path.join(outDir, 'parent-mandate.json'), JSON.stringify(parentBundle.mandate, null, 2));
+  await fs.writeFile(path.join(outDir, 'parent-mandate.json'), JSON.stringify(parentBundle.mandate, null, 2));
 
   // 3 issue child mandate (attenuated)
   const childSeq = await backoff(() => ledger.loadAccountSequence(childChannel.publicKey()));
@@ -103,41 +104,72 @@ async function main() {
     ledger,
     { now: nowMs, policySigner: owner },
   );
-  fs.writeFile(path.join(outDir, 'child-mandate.json'), JSON.stringify(childBundle.mandate, null, 2));
+  await fs.writeFile(path.join(outDir, 'child-mandate.json'), JSON.stringify(childBundle.mandate, null, 2));
 
   // 4 execute slot 1 (parent)
-  const ctx1 = { capability: parentCap, slot: 1, requestedAmountStroops: parentBundle.mandate.commitments[0].amountStroops, requestedDestination: parentBundle.mandate.commitments[0].destination, now, channelSequence: channelSeq, usedSlots: [] };
-  const decision1 = evaluateRequest(ctx1 as any);
+  const ctx1 = {
+    capability: parentCap, slot: 1,
+    requestedAmountStroops: parentBundle.mandate.commitments[0].amountStroops,
+    requestedDestination: parentBundle.mandate.commitments[0].destination,
+    nowSeconds: now, channelSequence: channelSeq, usedSlots: [],
+  };
+  const decision1 = evaluateRequest(ctx1);
   if (!decision1.ok) throw new Error('slot1 rejected: ' + JSON.stringify(decision1));
   const res1 = await backoff(() => ledger.submitEnvelope(decision1.envelopeXdr));
-  const receipt1 = await buildReceipt({ mandate: parentBundle.mandate, slot: 1, txHash: res1.hash, ledger: res1.ledger, resource: { kind: 'api', digest: 'sha256:demo-resource-1' }, auditorSecret: owner.secretKey });
-  const ver1 = await verifyReceipt(receipt1, parentBundle.mandate, ledger);
-  if (!ver1.ok) throw new Error('receipt1 verify failed: ' + JSON.stringify(ver1.errors));
-  fs.writeFile(path.join(outDir, 'parent-receipt-1.json'), JSON.stringify(receipt1, null, 2));
+  const receipt1 = buildReceipt({
+    mandate: parentBundle.mandate, slot: 1, txHash: res1.hash, ledger: res1.ledger,
+    resource: { kind: 'api', digest: 'sha256:demo-resource-1' },
+    auditorSecret: auditor.secretKey, expectedAuditorPublicKey: auditor.publicKey,
+    settlementMode: 'stellar-testnet',
+  });
+  const ver1 = await verifyReceipt(receipt1, parentBundle.mandate, ledger, {
+    expectedAuditorPublicKey: auditor.publicKey,
+    expectedOwnerPublicKey: owner.publicKey,
+  });
+  if (!ver1.ok) throw new Error('receipt1 verify failed: ' + JSON.stringify({ errors: ver1.errors, checks: ver1.checks, ledgerFact: ver1.ledgerFact }));
+  await fs.writeFile(path.join(outDir, 'parent-receipt-1.json'), JSON.stringify(receipt1, null, 2));
 
   // 5 execute slot 2 (parent)
-  const ctx2 = { ...ctx1, slot: 2, usedSlots: [1] };
-  const decision2 = evaluateRequest(ctx2 as any);
+  const decision2 = evaluateRequest({ ...ctx1, slot: 2, usedSlots: [1] });
   if (!decision2.ok) throw new Error('slot2 rejected: ' + JSON.stringify(decision2));
   const res2 = await backoff(() => ledger.submitEnvelope(decision2.envelopeXdr));
-  const receipt2 = await buildReceipt({ mandate: parentBundle.mandate, slot: 2, txHash: res2.hash, ledger: res2.ledger, resource: { kind: 'api', digest: 'sha256:demo-resource-2' }, auditorSecret: owner.secretKey });
-  const ver2 = await verifyReceipt(receipt2, parentBundle.mandate, ledger);
+  const receipt2 = buildReceipt({
+    mandate: parentBundle.mandate, slot: 2, txHash: res2.hash, ledger: res2.ledger,
+    resource: { kind: 'api', digest: 'sha256:demo-resource-2' },
+    auditorSecret: auditor.secretKey, expectedAuditorPublicKey: auditor.publicKey,
+    settlementMode: 'stellar-testnet',
+  });
+  const ver2 = await verifyReceipt(receipt2, parentBundle.mandate, ledger, {
+    expectedAuditorPublicKey: auditor.publicKey,
+    expectedOwnerPublicKey: owner.publicKey,
+  });
   if (!ver2.ok) throw new Error('receipt2 verify failed: ' + JSON.stringify(ver2.errors));
-  fs.writeFile(path.join(outDir, 'parent-receipt-2.json'), JSON.stringify(receipt2, null, 2));
+  await fs.writeFile(path.join(outDir, 'parent-receipt-2.json'), JSON.stringify(receipt2, null, 2));
 
   // 6 execute child slot 1
-  const childCtx = { capability: toAgentCapability(childBundle), slot: 1, requestedAmountStroops: childBundle.mandate.commitments[0].amountStroops, requestedDestination: childBundle.mandate.commitments[0].destination, now, channelSequence: childSeq, usedSlots: [] };
-  const childDecision = evaluateRequest(childCtx as any);
+  const childCap = toAgentCapability(childBundle);
+  const childDecision = evaluateRequest({
+    capability: childCap, slot: 1,
+    requestedAmountStroops: childBundle.mandate.commitments[0].amountStroops,
+    requestedDestination: childBundle.mandate.commitments[0].destination,
+    nowSeconds: now, channelSequence: childSeq, usedSlots: [],
+  });
   if (!childDecision.ok) throw new Error('child rejected: ' + JSON.stringify(childDecision));
   const childRes = await backoff(() => ledger.submitEnvelope(childDecision.envelopeXdr));
-  const childReceipt = await buildReceipt({ mandate: childBundle.mandate, slot: 1, txHash: childRes.hash, ledger: childRes.ledger, resource: { kind: 'api', digest: 'sha256:child-resource-1' }, auditorSecret: owner.secretKey });
-  const childVer = await verifyReceipt(childReceipt, childBundle.mandate, ledger);
-  fs.writeFile(path.join(outDir, 'child-receipt-1.json'), JSON.stringify(childReceipt, null, 2));
+  const childReceipt = buildReceipt({
+    mandate: childBundle.mandate, slot: 1, txHash: childRes.hash, ledger: childRes.ledger,
+    resource: { kind: 'api', digest: 'sha256:child-resource-1' },
+    auditorSecret: auditor.secretKey, expectedAuditorPublicKey: auditor.publicKey,
+    settlementMode: 'stellar-testnet',
+  });
+  const childVer = await verifyReceipt(childReceipt, childBundle.mandate, ledger, {
+    expectedAuditorPublicKey: auditor.publicKey,
+    expectedOwnerPublicKey: owner.publicKey,
+  });
+  if (!childVer.ok) throw new Error('child receipt verify failed: ' + JSON.stringify(childVer.errors));
+  await fs.writeFile(path.join(outDir, 'child-receipt-1.json'), JSON.stringify(childReceipt, null, 2));
 
-  // 7 attack suite (fixture-style, read-only on testnet)
-  const attackResult = await runAttackSuite({ capability: parentCap, bundle: parentBundle, ledger, receipts: [receipt1, receipt2], now, allowTestnetReplay: false });
-
-  // 8 atomic cascade revocation (parent + child in ONE tx)
+  // 7 atomic cascade revocation (parent + child in ONE tx)
   const revoke = await backoff(() => revokeTree(
     [
       { channel: channel.publicKey(), channelSecret: channel.secret(), bumpTo: (baseSeq + BigInt(parentBundle.mandate.windowSize)).toString() },
@@ -145,31 +177,54 @@ async function main() {
     ],
     ledger,
   ));
-  fs.writeFile(path.join(outDir, 'revocation.json'), JSON.stringify({ hash: revoke.hash, ledger: revoke.ledger }));
+  await fs.writeFile(path.join(outDir, 'revocation.json'), JSON.stringify({ hash: revoke.hash, ledger: revoke.ledger }, null, 2));
 
-  // 9 replay unused slot 3 → expect tx_bad_seq
-  let replayCode = '';
-  try {
-    const ctx3 = { ...ctx1, slot: 3, usedSlots: [1, 2] };
-    const decision3 = evaluateRequest(ctx3 as any);
-    if (decision3.ok) await backoff(() => ledger.submitEnvelope(decision3.envelopeXdr));
-    replayCode = 'submitted-unexpectedly';
-  } catch (e) {
-    replayCode = e instanceof Error ? e.message : String(e);
+  // 8 exact on-chain Horizon replay of unused slot 3 → must be tx_bad_seq
+  const replayDecision = evaluateRequest({ ...ctx1, slot: 3, usedSlots: [1, 2] });
+  if (!replayDecision.ok) throw new Error('slot3 unexpectedly rejected before replay: ' + JSON.stringify(replayDecision));
+  const replay = await backoff(() => ledger.submitEnvelopeRaw(replayDecision.envelopeXdr));
+  const replayCode = replay.ok ? 'submitted-unexpectedly' : (replay.code ?? 'unknown');
+  if (replayCode !== 'tx_bad_seq') {
+    throw new Error(`Expected exact Horizon code tx_bad_seq, got ${replayCode}`);
   }
 
-  // 10 reconcile + re-verify
-  const parentRecon = await reconcileMandate(parentBundle.mandate, ledger, now);
-  const childRecon = await reconcileMandate(childBundle.mandate, ledger, now);
-  const v1 = await verifyReceipt(receipt1, parentBundle.mandate, ledger, { expectedChannelSequence: parentRecon.channelSequence });
-  const v2 = await verifyReceipt(receipt2, parentBundle.mandate, ledger, { expectedChannelSequence: parentRecon.channelSequence });
+  // 9 attack suite (12 deterministic policy/verifier cases + exact live tx_bad_seq evidence)
+  const attackResult = await runAttackSuite({
+    capability: parentCap,
+    bundle: parentBundle,
+    ledger,
+    receipts: [receipt1, receipt2],
+    now,
+    allowTestnetReplay: false,
+    liveReplayEvidence: {
+      status: 'EXECUTED_AND_BLOCKED',
+      txHash: replay.hash,
+      horizonCode: replayCode,
+      note: 'Live on-chain replay of unused slot 3 after BumpSequence: exact Horizon result code tx_bad_seq (evidence/testnet/proof.json).',
+    },
+  });
+
+  // 10 reconcile + re-verify settled receipts after revocation
+  const parentRecon = await reconcileMandate(parentBundle.mandate, ledger, nowMs);
+  const childRecon = await reconcileMandate(childBundle.mandate, ledger, nowMs);
+  const v1 = await verifyReceipt(receipt1, parentBundle.mandate, ledger, {
+    expectedAuditorPublicKey: auditor.publicKey,
+    expectedOwnerPublicKey: owner.publicKey,
+    expectedChannelSequence: parentRecon.channelSequence,
+  });
+  const v2 = await verifyReceipt(receipt2, parentBundle.mandate, ledger, {
+    expectedAuditorPublicKey: auditor.publicKey,
+    expectedOwnerPublicKey: owner.publicKey,
+    expectedChannelSequence: parentRecon.channelSequence,
+  });
 
   const proof = {
     network: 'stellar-testnet',
     horizon: HORIZON_URL,
     ownerPublicKey: owner.publicKey,
-    auditorPublicKey: (await import('../src/receipts.ts')).deriveAuditorPublicKey(owner.secretKey),
-    issuedAt: new Date(now).toISOString(),
+    auditorPublicKey: auditor.publicKey,
+    providerPublicKey: provider.publicKey,
+    issuedAt: new Date(nowMs).toISOString(),
     expiresAt,
     parent: {
       mandateId: parentBundle.mandate.mandateId,
@@ -190,7 +245,7 @@ async function main() {
     settlements: [
       { slot: 1, txHash: res1.hash, ledger: res1.ledger, receipt: receipt1, verified: v1.ok },
       { slot: 2, txHash: res2.hash, ledger: res2.ledger, receipt: receipt2, verified: v2.ok },
-      { slot: 3, status: 'FENCED-BY-REVOCATION', replayCode },
+      { slot: 3, status: 'FENCED-BY-REVOCATION', replayCode, replayTxHash: replay.hash, horizonCode: replay.code, statusCode: replay.status },
     ],
     revocation: { hash: revoke.hash, ledger: revoke.ledger },
     childSettlement: { slot: 1, txHash: childRes.hash, ledger: childRes.ledger, receipt: childReceipt, verified: childVer.ok },
@@ -199,15 +254,22 @@ async function main() {
     receipts: [receipt1, receipt2, childReceipt],
   };
 
-  fs.writeFile(path.join(outDir, 'proof.json'), JSON.stringify(proof, null, 2));
+  await fs.writeFile(path.join(outDir, 'proof.json'), JSON.stringify(proof, null, 2));
   console.log('PROOF COMPLETE');
   console.log(JSON.stringify({
     parentReconciliation: parentRecon.totals,
     childReconciliation: childRecon.totals,
-    attacksBlocked: `${attackResult.blockedCount}/${attackResult.total}`,
+    attacks: {
+      total: attackResult.total,
+      executed: attackResult.executedCount,
+      blocked: attackResult.blockedCount,
+      failed: attackResult.failedCount,
+      skipped: attackResult.skippedCount,
+      errors: attackResult.errorCount,
+    },
     revocationHash: revoke.hash,
     replayCode,
   }, null, 2));
 }
 
-main().then(() => process.exit(0)).catch((e) => { console.error('PROOF FAILED', e); process.exit(1); });
+main().catch((e) => { console.error('PROOF FAILED', e); process.exitCode = 1; });

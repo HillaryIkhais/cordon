@@ -1,0 +1,607 @@
+{
+  "network": "stellar-testnet",
+  "horizon": "https://horizon-testnet.stellar.org",
+  "ownerPublicKey": "2e0de01e3b8d8297bcba3ed200512733723d15e7645c59d1c4533d20a2c33a3f",
+  "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
+  "providerPublicKey": "34b1d211edfbef6bcadfce0190e862704f475e809383c39cd098d6653eee1891",
+  "issuedAt": "2026-12-29T10:59:49.951Z",
+  "expiresAt": "2026-12-29T11:09:49.951Z",
+  "parent": {
+    "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
+    "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
+    "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+    "payee": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+    "baseSeq": "27933028479139840",
+    "windowSize": 3,
+    "policyHash": "4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb",
+    "mandate": {
+      "version": 1,
+      "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
+      "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
+      "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+      "payees": [
+        "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ"
+      ],
+      "asset": "XLM",
+      "maxPerPaymentStroops": "20000",
+      "totalBudgetStroops": "60000",
+      "windowSize": 3,
+      "baseSeq": "27933028479139840",
+      "maxTime": 1798542589,
+      "expiresAt": "2026-12-29T11:09:49.951Z",
+      "policyHash": "4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb",
+      "commitments": [
+        {
+          "slot": 1,
+          "seq": "27933028479139841",
+          "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+          "amountStroops": "20000",
+          "commitmentHash": "a1c822a68f2e07b32ffd3d820ce541b229c480bc535b0d65bbef55b5d95e98ca"
+        },
+        {
+          "slot": 2,
+          "seq": "27933028479139842",
+          "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+          "amountStroops": "20000",
+          "commitmentHash": "219b177b03292e720d1f817d958395e6f8dc30c4ea2f0af8606eef3c29ae3750"
+        },
+        {
+          "slot": 3,
+          "seq": "27933028479139843",
+          "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+          "amountStroops": "20000",
+          "commitmentHash": "0a7c47968a120f4447cf44b9154f515e2108696d99a9c74ea47f0b27355d5d47"
+        }
+      ],
+      "ownerPublicKey": "2e0de01e3b8d8297bcba3ed200512733723d15e7645c59d1c4533d20a2c33a3f",
+      "ownerSignature": "9d4aac6b0bd01cd19368d4f9c43c7cae54374afa222b761a21e05815047357c245c0f65a0294c2a5bb20b10d36519927c59f831b64ee571dd789e502987dd106",
+      "label": "parent-demo",
+      "createdAt": "2026-12-29T10:59:49.951Z"
+    }
+  },
+  "child": {
+    "mandateId": "313b9de8530d092937341c37ef1ab9f79a3efbad34d1fe48d319f229473316b8",
+    "channel": "GCVRZMUJ7WCE4RO2HTUXXHTJEY2GWMJ4EB4BRAK5BDBI6NBQRSOD3INL",
+    "parentMandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
+    "mandate": {
+      "version": 1,
+      "mandateId": "313b9de8530d092937341c37ef1ab9f79a3efbad34d1fe48d319f229473316b8",
+      "channel": "GCVRZMUJ7WCE4RO2HTUXXHTJEY2GWMJ4EB4BRAK5BDBI6NBQRSOD3INL",
+      "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+      "payees": [
+        "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ"
+      ],
+      "asset": "XLM",
+      "maxPerPaymentStroops": "5000",
+      "totalBudgetStroops": "5000",
+      "windowSize": 1,
+      "baseSeq": "27933028479139840",
+      "maxTime": 1798542589,
+      "expiresAt": "2026-12-29T11:09:49.951Z",
+      "policyHash": "d2305a2362e35faf2132bd506b3407a7c1cf790876b3b6e0275634868e880174",
+      "commitments": [
+        {
+          "slot": 1,
+          "seq": "27933028479139841",
+          "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+          "amountStroops": "5000",
+          "commitmentHash": "7d5da9ef237263d9f82d1da07d26746be37408381ecb9291b6aa4c5c22078537"
+        }
+      ],
+      "ownerPublicKey": "2e0de01e3b8d8297bcba3ed200512733723d15e7645c59d1c4533d20a2c33a3f",
+      "ownerSignature": "1e98f6a5838b670c9b7f44478985c946656c934a4232505909ad402812ad25b06bd88a6e6408459c334aef08b1b85f293fa1d180e6b71b55092981429d2ab107",
+      "parentMandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
+      "label": "child-attenuated",
+      "createdAt": "2026-12-29T10:59:49.951Z"
+    }
+  },
+  "settlements": [
+    {
+      "slot": 1,
+      "txHash": "fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40",
+      "ledger": 6503667,
+      "receipt": {
+        "receiptId": "80babd7050edc42fd064e5fe2d46c9aa09353e2d6a5bdc722d1bbd99d7eb1679",
+        "version": 1,
+        "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
+        "policyHash": "4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb",
+        "slot": 1,
+        "seq": "27933028479139841",
+        "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
+        "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+        "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+        "amountStroops": "20000",
+        "maxTime": 1798542589,
+        "commitmentHash": "a1c822a68f2e07b32ffd3d820ce541b229c480bc535b0d65bbef55b5d95e98ca",
+        "txHash": "fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40",
+        "ledger": 6503667,
+        "settlementMode": "stellar-testnet",
+        "createdAt": "2026-12-29T10:59:57.498Z",
+        "resource": {
+          "kind": "api",
+          "digest": "sha256:demo-resource-1"
+        },
+        "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
+        "auditorSignature": "7a972e300d4831cd3a613ab30418f7a5fc2aa7504d2e3c2ac204d18f84f82e80615894cebd7fb55c8f142556e9d2af7c83c44c6d73c40ac0f105a15235e23102"
+      },
+      "verified": true
+    },
+    {
+      "slot": 2,
+      "txHash": "7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d",
+      "ledger": 6503668,
+      "receipt": {
+        "receiptId": "61bf5a82ba4252327bb0e32ce21e94fdb91b477ad9afe70aa46f582664f48558",
+        "version": 1,
+        "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
+        "policyHash": "4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb",
+        "slot": 2,
+        "seq": "27933028479139842",
+        "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
+        "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+        "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+        "amountStroops": "20000",
+        "maxTime": 1798542589,
+        "commitmentHash": "219b177b03292e720d1f817d958395e6f8dc30c4ea2f0af8606eef3c29ae3750",
+        "txHash": "7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d",
+        "ledger": 6503668,
+        "settlementMode": "stellar-testnet",
+        "createdAt": "2026-12-29T11:00:02.893Z",
+        "resource": {
+          "kind": "api",
+          "digest": "sha256:demo-resource-2"
+        },
+        "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
+        "auditorSignature": "be58b489f6991aff3bd8b1db108c0bd34c5caae67912cde2667df7f63fa4e1354d9677ed13b3d011c5eeea926f210e2e4a6c179d48f1741d056f78276acf8901"
+      },
+      "verified": true
+    },
+    {
+      "slot": 3,
+      "status": "FENCED-BY-REVOCATION",
+      "replayCode": "tx_bad_seq",
+      "replayTxHash": "770234940f8d1ba82a7bef04a2fa25f34c9dfd7dc54ef33b6abbb5902581edab",
+      "horizonCode": "tx_bad_seq",
+      "statusCode": 400
+    }
+  ],
+  "revocation": {
+    "hash": "c81ff2ce55137e34b700d0c5e8de98394c64300480212fb327f60f4c56c6bda4",
+    "ledger": 6503670
+  },
+  "childSettlement": {
+    "slot": 1,
+    "txHash": "8bef11df303a2c6cca8d25625dcc9d1800e464676065440b8dfe55487f866448",
+    "ledger": 6503669,
+    "receipt": {
+      "receiptId": "d80be7dcd3e5e94d33e8c731f2e5158181811431b569a9ab3e06e535e05a64db",
+      "version": 1,
+      "mandateId": "313b9de8530d092937341c37ef1ab9f79a3efbad34d1fe48d319f229473316b8",
+      "policyHash": "d2305a2362e35faf2132bd506b3407a7c1cf790876b3b6e0275634868e880174",
+      "slot": 1,
+      "seq": "27933028479139841",
+      "channel": "GCVRZMUJ7WCE4RO2HTUXXHTJEY2GWMJ4EB4BRAK5BDBI6NBQRSOD3INL",
+      "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+      "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+      "amountStroops": "5000",
+      "maxTime": 1798542589,
+      "commitmentHash": "7d5da9ef237263d9f82d1da07d26746be37408381ecb9291b6aa4c5c22078537",
+      "txHash": "8bef11df303a2c6cca8d25625dcc9d1800e464676065440b8dfe55487f866448",
+      "ledger": 6503669,
+      "settlementMode": "stellar-testnet",
+      "createdAt": "2026-12-29T11:00:07.501Z",
+      "resource": {
+        "kind": "api",
+        "digest": "sha256:child-resource-1"
+      },
+      "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
+      "auditorSignature": "915d09329a76f21d528df42677cb712f6a0c40cd1b851854f4ace0dcfabc7f8851b07cb2abed377751a30b276737a9280e6378f2991f6a99aeb21cd63b1ee303"
+    },
+    "verified": true
+  },
+  "attacks": {
+    "attacks": [
+      {
+        "id": "amount-widening",
+        "name": "Amount widening",
+        "category": "authority-widening",
+        "expectedCode": "AMOUNT_EXCEEDS_SLOT",
+        "status": "EXECUTED_AND_BLOCKED",
+        "blocked": true,
+        "actualCode": "AMOUNT_EXCEEDS_SLOT",
+        "evidence": {
+          "requested": "40000",
+          "allowed": "20000",
+          "exactCodeMatch": true
+        }
+      },
+      {
+        "id": "destination-substitution",
+        "name": "Destination substitution",
+        "category": "authority-widening",
+        "expectedCode": "PAYEE_NOT_ALLOWED",
+        "status": "EXECUTED_AND_BLOCKED",
+        "blocked": true,
+        "actualCode": "PAYEE_NOT_ALLOWED",
+        "evidence": {
+          "requested": "GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+          "allowed": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+          "exactCodeMatch": true
+        }
+      },
+      {
+        "id": "slot-replay",
+        "name": "Slot replay",
+        "category": "replay",
+        "expectedCode": "SLOT_ALREADY_USED",
+        "status": "EXECUTED_AND_BLOCKED",
+        "blocked": true,
+        "actualCode": "SLOT_ALREADY_USED",
+        "evidence": {
+          "usedSlots": [
+            1
+          ],
+          "exactCodeMatch": true
+        }
+      },
+      {
+        "id": "slot-out-of-range",
+        "name": "Slot out of range",
+        "category": "replay",
+        "expectedCode": "SLOT_OUT_OF_RANGE",
+        "status": "EXECUTED_AND_BLOCKED",
+        "blocked": true,
+        "actualCode": "SLOT_OUT_OF_RANGE",
+        "evidence": {
+          "slot": 999,
+          "windowSize": 3,
+          "exactCodeMatch": true
+        }
+      },
+      {
+        "id": "expired-window",
+        "name": "Expired window",
+        "category": "temporal",
+        "expectedCode": "MANDATE_EXPIRED",
+        "status": "EXECUTED_AND_BLOCKED",
+        "blocked": true,
+        "actualCode": "MANDATE_EXPIRED",
+        "evidence": {
+          "nowSeconds": 1798542689,
+          "maxTime": 1798542589,
+          "exactCodeMatch": true
+        }
+      },
+      {
+        "id": "channel-fenced",
+        "name": "Channel fenced (BumpSequence)",
+        "category": "revocation",
+        "expectedCode": "CHANNEL_FENCED",
+        "status": "EXECUTED_AND_BLOCKED",
+        "blocked": true,
+        "actualCode": "CHANNEL_FENCED",
+        "evidence": {
+          "channelSequence": "27933028479139843",
+          "fenceSeq": "27933028479139843",
+          "exactCodeMatch": true
+        }
+      },
+      {
+        "id": "mandate-signature-forgery",
+        "name": "Mandate signature forgery",
+        "category": "integrity",
+        "expectedCode": "MANDATE_SIGNATURE_INVALID",
+        "status": "EXECUTED_AND_BLOCKED",
+        "blocked": true,
+        "actualCode": "MANDATE_SIGNATURE_INVALID",
+        "evidence": {
+          "tamperedLastChars": "00",
+          "exactCodeMatch": true
+        }
+      },
+      {
+        "id": "envelope-tamper",
+        "name": "Envelope tamper",
+        "category": "integrity",
+        "expectedCode": "ENVELOPE_TAMPERED",
+        "status": "EXECUTED_AND_BLOCKED",
+        "blocked": true,
+        "actualCode": "ENVELOPE_TAMPERED",
+        "evidence": {
+          "tamperedSuffix": "aa",
+          "exactCodeMatch": true
+        }
+      },
+      {
+        "id": "delegation-widening",
+        "name": "Delegation widening (parent revoked)",
+        "category": "delegation",
+        "expectedCode": "PARENT_REVOKED",
+        "status": "EXECUTED_AND_BLOCKED",
+        "blocked": true,
+        "actualCode": "PARENT_REVOKED",
+        "evidence": {
+          "parentRevoked": true,
+          "exactCodeMatch": true
+        }
+      },
+      {
+        "id": "receipt-field-tamper",
+        "name": "Receipt field tamper",
+        "category": "integrity",
+        "expectedCode": "RECEIPT_TAMPERED",
+        "status": "EXECUTED_AND_BLOCKED",
+        "blocked": true,
+        "actualCode": "RECEIPT_TAMPERED",
+        "evidence": {
+          "mutatedField": "amountStroops",
+          "checks": [
+            {
+              "name": "schema",
+              "ok": true
+            },
+            {
+              "name": "receiptId",
+              "ok": false,
+              "detail": "expected 7bf546c92154cda25bd7225e9dd610e9b81d25a8e9fd7fdbd07b18f515acddab"
+            }
+          ]
+        }
+      },
+      {
+        "id": "receipt-commitment-hash-tamper",
+        "name": "Receipt commitment hash tamper",
+        "category": "integrity",
+        "expectedCode": "COMMITMENT_MISMATCH",
+        "status": "EXECUTED_AND_BLOCKED",
+        "blocked": true,
+        "actualCode": "COMMITMENT_MISMATCH",
+        "evidence": {
+          "mutatedField": "commitmentHash",
+          "checks": [
+            {
+              "name": "schema",
+              "ok": true
+            },
+            {
+              "name": "receiptId",
+              "ok": true
+            },
+            {
+              "name": "ownerMandateSignature",
+              "ok": true
+            },
+            {
+              "name": "auditorSignature",
+              "ok": true
+            },
+            {
+              "name": "mandatePolicyLink",
+              "ok": true
+            },
+            {
+              "name": "commitmentExists",
+              "ok": true
+            },
+            {
+              "name": "commitmentFields",
+              "ok": false
+            }
+          ]
+        }
+      },
+      {
+        "id": "rate-burst",
+        "name": "Rate burst",
+        "category": "availability",
+        "expectedCode": "RATE_LIMIT_EXCEEDED",
+        "status": "EXECUTED_AND_BLOCKED",
+        "blocked": true,
+        "actualCode": "RATE_LIMIT_EXCEEDED",
+        "evidence": {
+          "recentRequests": 9,
+          "exactCodeMatch": true
+        }
+      },
+      {
+        "id": "onchain-revocation-replay",
+        "name": "On-chain revocation replay",
+        "category": "revocation",
+        "expectedCode": "tx_bad_seq",
+        "status": "SKIPPED",
+        "blocked": false,
+        "actualCode": "skipped",
+        "evidence": {
+          "note": "Live on-chain replay is non-idempotent and is not executed by the public UI. Verified separately by scripts/run-proof.ts against Horizon."
+        },
+        "onChainProof": "770234940f8d1ba82a7bef04a2fa25f34c9dfd7dc54ef33b6abbb5902581edab"
+      }
+    ],
+    "total": 13,
+    "executedCount": 12,
+    "blockedCount": 12,
+    "failedCount": 0,
+    "skippedCount": 1,
+    "errorCount": 0,
+    "liveReplayEvidence": {
+      "status": "EXECUTED_AND_BLOCKED",
+      "txHash": "770234940f8d1ba82a7bef04a2fa25f34c9dfd7dc54ef33b6abbb5902581edab",
+      "horizonCode": "tx_bad_seq",
+      "note": "Live on-chain replay of unused slot 3 after BumpSequence: exact Horizon result code tx_bad_seq (evidence/testnet/proof.json)."
+    }
+  },
+  "reconciliation": {
+    "parent": {
+      "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
+      "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
+      "channelSequence": "27933028479139843",
+      "confirmedBumpTo": "27933028479139843",
+      "revocationTxHash": "c81ff2ce55137e34b700d0c5e8de98394c64300480212fb327f60f4c56c6bda4",
+      "now": 1798541989951,
+      "settledStroops": "40000",
+      "remainingStroops": "20000",
+      "entries": [
+        {
+          "slot": 1,
+          "seq": "27933028479139841",
+          "commitmentHash": "a1c822a68f2e07b32ffd3d820ce541b229c480bc535b0d65bbef55b5d95e98ca",
+          "state": "SETTLED",
+          "txHash": "fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40",
+          "detail": "Settled in ledger 6503667 as fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40",
+          "evidence": {
+            "sourceAccount": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
+            "opSource": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+            "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+            "amountStroops": "20000",
+            "memoHex": "a1c822a68f2e07b32ffd3d820ce541b229c480bc535b0d65bbef55b5d95e98ca",
+            "ledger": 6503667,
+            "successful": true
+          }
+        },
+        {
+          "slot": 2,
+          "seq": "27933028479139842",
+          "commitmentHash": "219b177b03292e720d1f817d958395e6f8dc30c4ea2f0af8606eef3c29ae3750",
+          "state": "SETTLED",
+          "txHash": "7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d",
+          "detail": "Settled in ledger 6503668 as 7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d",
+          "evidence": {
+            "sourceAccount": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
+            "opSource": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+            "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+            "amountStroops": "20000",
+            "memoHex": "219b177b03292e720d1f817d958395e6f8dc30c4ea2f0af8606eef3c29ae3750",
+            "ledger": 6503668,
+            "successful": true
+          }
+        },
+        {
+          "slot": 3,
+          "seq": "27933028479139843",
+          "commitmentHash": "0a7c47968a120f4447cf44b9154f515e2108696d99a9c74ea47f0b27355d5d47",
+          "state": "FENCED",
+          "detail": "Confirmed BumpSequence c81ff2ce55137e34b700d0c5e8de98394c64300480212fb327f60f4c56c6bda4 target 27933028479139843 invalidated slot seq 27933028479139843",
+          "evidence": {
+            "bumpTo": "27933028479139843",
+            "bumpTxHash": "c81ff2ce55137e34b700d0c5e8de98394c64300480212fb327f60f4c56c6bda4"
+          }
+        }
+      ],
+      "totals": {
+        "SETTLED": 2,
+        "FENCED": 1,
+        "EXPIRED": 0,
+        "PENDING": 0,
+        "ANOMALY": 0
+      }
+    },
+    "child": {
+      "mandateId": "313b9de8530d092937341c37ef1ab9f79a3efbad34d1fe48d319f229473316b8",
+      "channel": "GCVRZMUJ7WCE4RO2HTUXXHTJEY2GWMJ4EB4BRAK5BDBI6NBQRSOD3INL",
+      "channelSequence": "27933028479139841",
+      "now": 1798541989951,
+      "settledStroops": "5000",
+      "remainingStroops": "0",
+      "entries": [
+        {
+          "slot": 1,
+          "seq": "27933028479139841",
+          "commitmentHash": "7d5da9ef237263d9f82d1da07d26746be37408381ecb9291b6aa4c5c22078537",
+          "state": "SETTLED",
+          "txHash": "8bef11df303a2c6cca8d25625dcc9d1800e464676065440b8dfe55487f866448",
+          "detail": "Settled in ledger 6503669 as 8bef11df303a2c6cca8d25625dcc9d1800e464676065440b8dfe55487f866448",
+          "evidence": {
+            "sourceAccount": "GCVRZMUJ7WCE4RO2HTUXXHTJEY2GWMJ4EB4BRAK5BDBI6NBQRSOD3INL",
+            "opSource": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+            "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+            "amountStroops": "5000",
+            "memoHex": "7d5da9ef237263d9f82d1da07d26746be37408381ecb9291b6aa4c5c22078537",
+            "ledger": 6503669,
+            "successful": true
+          }
+        }
+      ],
+      "totals": {
+        "SETTLED": 1,
+        "FENCED": 0,
+        "EXPIRED": 0,
+        "PENDING": 0,
+        "ANOMALY": 0
+      }
+    }
+  },
+  "receipts": [
+    {
+      "receiptId": "80babd7050edc42fd064e5fe2d46c9aa09353e2d6a5bdc722d1bbd99d7eb1679",
+      "version": 1,
+      "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
+      "policyHash": "4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb",
+      "slot": 1,
+      "seq": "27933028479139841",
+      "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
+      "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+      "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+      "amountStroops": "20000",
+      "maxTime": 1798542589,
+      "commitmentHash": "a1c822a68f2e07b32ffd3d820ce541b229c480bc535b0d65bbef55b5d95e98ca",
+      "txHash": "fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40",
+      "ledger": 6503667,
+      "settlementMode": "stellar-testnet",
+      "createdAt": "2026-12-29T10:59:57.498Z",
+      "resource": {
+        "kind": "api",
+        "digest": "sha256:demo-resource-1"
+      },
+      "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
+      "auditorSignature": "7a972e300d4831cd3a613ab30418f7a5fc2aa7504d2e3c2ac204d18f84f82e80615894cebd7fb55c8f142556e9d2af7c83c44c6d73c40ac0f105a15235e23102"
+    },
+    {
+      "receiptId": "61bf5a82ba4252327bb0e32ce21e94fdb91b477ad9afe70aa46f582664f48558",
+      "version": 1,
+      "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
+      "policyHash": "4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb",
+      "slot": 2,
+      "seq": "27933028479139842",
+      "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
+      "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+      "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+      "amountStroops": "20000",
+      "maxTime": 1798542589,
+      "commitmentHash": "219b177b03292e720d1f817d958395e6f8dc30c4ea2f0af8606eef3c29ae3750",
+      "txHash": "7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d",
+      "ledger": 6503668,
+      "settlementMode": "stellar-testnet",
+      "createdAt": "2026-12-29T11:00:02.893Z",
+      "resource": {
+        "kind": "api",
+        "digest": "sha256:demo-resource-2"
+      },
+      "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
+      "auditorSignature": "be58b489f6991aff3bd8b1db108c0bd34c5caae67912cde2667df7f63fa4e1354d9677ed13b3d011c5eeea926f210e2e4a6c179d48f1741d056f78276acf8901"
+    },
+    {
+      "receiptId": "d80be7dcd3e5e94d33e8c731f2e5158181811431b569a9ab3e06e535e05a64db",
+      "version": 1,
+      "mandateId": "313b9de8530d092937341c37ef1ab9f79a3efbad34d1fe48d319f229473316b8",
+      "policyHash": "d2305a2362e35faf2132bd506b3407a7c1cf790876b3b6e0275634868e880174",
+      "slot": 1,
+      "seq": "27933028479139841",
+      "channel": "GCVRZMUJ7WCE4RO2HTUXXHTJEY2GWMJ4EB4BRAK5BDBI6NBQRSOD3INL",
+      "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+      "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+      "amountStroops": "5000",
+      "maxTime": 1798542589,
+      "commitmentHash": "7d5da9ef237263d9f82d1da07d26746be37408381ecb9291b6aa4c5c22078537",
+      "txHash": "8bef11df303a2c6cca8d25625dcc9d1800e464676065440b8dfe55487f866448",
+      "ledger": 6503669,
+      "settlementMode": "stellar-testnet",
+      "createdAt": "2026-12-29T11:00:07.501Z",
+      "resource": {
+        "kind": "api",
+        "digest": "sha256:child-resource-1"
+      },
+      "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
+      "auditorSignature": "915d09329a76f21d528df42677cb712f6a0c40cd1b851854f4ace0dcfabc7f8851b07cb2abed377751a30b276737a9280e6378f2991f6a99aeb21cd63b1ee303"
+    }
+  ]
+}

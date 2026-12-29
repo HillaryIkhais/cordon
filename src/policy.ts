@@ -33,8 +33,20 @@ function rejection(
 }
 
 export function evaluateRequest(ctx: PolicyContext): PolicyDecision {
-  const { capability, slot, now = Date.now(), channelSequence, usedSlots = [] } = ctx;
+  const { capability, slot, nowSeconds, clock, channelSequence, usedSlots = [] } = ctx;
   const mandate = capability.mandate;
+  const now = clock ? clock() : nowSeconds ?? Math.floor(Date.now() / 1000);
+
+  // 0 UNIT GUARD — Stellar time bounds and mandate.maxTime are Unix seconds.
+  // A millisecond timestamp (~1.79e12) must never be accepted as "now"; fail closed.
+  if (!Number.isFinite(now) || now < 0 || now > 100_000_000_000) {
+    return rejection(
+      'TIMESTAMP_UNIT_INVALID',
+      `nowSeconds=${now} is not a valid Unix-seconds timestamp (milliseconds are not accepted)`,
+      false,
+      'Pass Unix seconds via nowSeconds or an injectable clock returning seconds',
+    );
+  }
 
   // 1 MANDATE_SIGNATURE
   if (!verifyMandateSignature(mandate)) {
@@ -46,11 +58,11 @@ export function evaluateRequest(ctx: PolicyContext): PolicyDecision {
     );
   }
 
-  // 2 EXPIRY — now and maxTime are both unix seconds
+  // 2 EXPIRY — now and maxTime are both Unix seconds
   if (now > mandate.maxTime) {
     return rejection(
       'MANDATE_EXPIRED',
-      `Mandate expired at ${mandate.expiresAt}`,
+      `Mandate expired at ${mandate.expiresAt} (nowSeconds=${now}, maxTime=${mandate.maxTime})`,
       false,
       'Issue a new mandate with a later expiry',
     );
@@ -141,11 +153,15 @@ export function evaluateRequest(ctx: PolicyContext): PolicyDecision {
     );
   }
 
-  // 9 COMMITMENT_BIND
+  // 9 COMMITMENT_BIND — exact XDR binding to the signed commitment
   if (
     parsed.memoHex !== commitment.commitmentHash ||
     parsed.seq !== commitment.seq ||
+    parsed.source !== mandate.channel ||
+    parsed.maxTime !== mandate.maxTime ||
     !parsed.payment ||
+    parsed.payment.source !== mandate.payer ||
+    parsed.payment.asset !== mandate.asset ||
     parsed.payment.destination !== commitment.destination ||
     parsed.payment.amountStroops !== commitment.amountStroops
   ) {
@@ -157,13 +173,24 @@ export function evaluateRequest(ctx: PolicyContext): PolicyDecision {
     );
   }
 
-  // 10 PARENT_ACTIVE
+  // 10 PARENT_ACTIVE / DELEGATION_WIDENING
   if (ctx.parentRevoked === true) {
     return rejection(
       'PARENT_REVOKED',
       'Parent mandate revoked — child authority cascade-revoked',
       false,
       'Issue a new independent mandate',
+    );
+  }
+  if (ctx.delegation && !ctx.delegation.ok) {
+    const code = ctx.delegation.code ?? 'DELEGATION_WIDENING';
+    return rejection(
+      code === 'PARENT_REVOKED' || code === 'MANDATE_EXPIRED' || code === 'BUDGET_EXCEEDED'
+        ? code
+        : 'DELEGATION_WIDENING',
+      ctx.delegation.message ?? 'Delegation constraint violated',
+      false,
+      'Issue a new independent mandate within ancestor limits',
     );
   }
 

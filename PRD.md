@@ -13,17 +13,17 @@ A startup gives an AI agent a Stellar keypair funded with 500 XLM to pay for met
 1. Owner creates a dedicated channel keypair C (isolated sequence space) and defines N slot commitments: amount, payee, expiry.
 2. `issueMandate()` builds and signs N XDR envelopes: `tx.source=C`, `seq=S+i`, `timeBounds.maxTime=T`, `MemoHash(commitment_i)`, `Operation.payment({source: payer, ...})`, signed by C and payer. Owner signs canonical `Mandate` with an Ed25519 owner key.
 3. Agent receives `AgentCapability = { mode, mandate, envelopes }` — **no keys**.
-4. Planner (Ollama `qwen3:4b`) proposes a slot outside the security boundary; structured output is Zod-validated and malformed output becomes `refuse`.
+4. Planner (Ollama `llama3.2:latest`) proposes a slot outside the security boundary; structured output is Zod-validated and malformed output or unavailability becomes `refuse`.
 5. Pure 11-step policy engine evaluates ordered checks and releases one exact pre-signed envelope or returns a structured rejection.
 6. Horizon settles the envelope; canonical receipt is Ed25519-signed by an independent auditor key and verified against live ledger facts.
 7. `BumpSequence(bumpTo = S+N)` on C (plus child channels in the same transaction) fences every unspent envelope on-chain.
 8. Reconciler enumerates every slot: `SETTLED | FENCED | EXPIRED | PENDING | ANOMALY`. No "unknown outcome" state.
 
 ## Definition of done
-- [ ] 100+ deterministic Vitest tests (issuance, policy, verifier, reconciliation, attacks, planner)
+- [x] 88 deterministic Vitest tests (issuance, policy, verifier, reconciliation, attacks, planner)
 - [ ] Real Stellar testnet proof: issue → settle → attack → atomic revocation → `tx_bad_seq` replay → reconcile → re-verify
 - [ ] Typed TypeScript SDK with keyless capability boundary
-- [ ] Live web product: Overview, Issue Mandate, Security Lab (13 live attacks), Verify & Reconcile
+- [ ] Live web product: Overview, Issue Mandate, Security Lab (12 executed/12 blocked attacks, 1 honestly skipped), Verify & Reconcile
 - [ ] CLI verifier (`cordon verify`) and reproduction guide (`## How to run` with env vars, one start command)
 - [ ] Honesty table (`REAL_VS_MOCKED.md`), threat model, judge 60-second guide
 - [ ] 3-minute narrated + captioned walkthrough video

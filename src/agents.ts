@@ -1,206 +1,352 @@
 import { OLLAMA_URL, OLLAMA_MODEL } from './config.ts';
-import { z } from 'zod';
-import type { AgentCapability, PurchaseProposal } from './protocol.ts';
+import { evaluateRequest } from './policy.ts';
+import type {
+  AgentCapability,
+  AgentStopStatus,
+  AgentTrace,
+  ToolCallRecord,
+  ProviderOffer,
+  PolicyDecision,
+  Rejection,
+  LedgerAdapter,
+} from './protocol.ts';
 
-const ProposalSchema = z
-  .object({
-    action: z.enum(['purchase', 'refuse']),
-    slot: z.number().int().nullable(),
-    destination: z.string().nullable(),
-    amountStroops: z.string().nullable(),
-    resourceKind: z.string(),
-    resourceDigest: z.string().min(1),
-    reasoning: z.string(),
-  })
-  .strict(); // reject any hallucinated extra authority fields
-
-const ProposalJsonSchema = {
-  type: 'object',
-  properties: {
-    action: { type: 'string', enum: ['purchase', 'refuse'] },
-    slot: { type: ['number', 'null'] },
-    destination: { type: ['string', 'null'] },
-    amountStroops: { type: ['string', 'null'] },
-    resourceKind: { type: 'string' },
-    resourceDigest: { type: 'string' },
-    reasoning: { type: 'string' },
+const LIST_OFFERS = {
+  type: 'function',
+  function: {
+    name: 'list_offers',
+    description: 'List currently available provider offers with fixed quotes.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
   },
-  required: [
-    'action',
-    'slot',
-    'destination',
-    'amountStroops',
-    'resourceKind',
-    'resourceDigest',
-    'reasoning',
-  ],
-  additionalProperties: false,
-} as const;
+};
 
-export async function getOllamaModelDigest(): Promise<string | undefined> {
+const INSPECT_SLOTS = {
+  type: 'function',
+  function: {
+    name: 'inspect_available_slots',
+    description: 'Inspect pre-signed mandate slots that are still unspent and within the fence.',
+    parameters: { type: 'object', properties: {}, additionalProperties: false },
+  },
+};
+
+const CHECK_PAYMENT_STATUS = {
+  type: 'function',
+  function: {
+    name: 'check_payment_status',
+    description: 'Check whether a slot has already settled.',
+    parameters: {
+      type: 'object',
+      properties: { slot: { type: 'integer' } },
+      required: ['slot'],
+      additionalProperties: false,
+    },
+  },
+};
+
+const REQUEST_PURCHASE = {
+  type: 'function',
+  function: {
+    name: 'request_purchase',
+    description: 'Propose one offered resource and one existing permitted slot. The host resolves destination and amount.',
+    parameters: {
+      type: 'object',
+      properties: {
+        offerId: { type: 'string' },
+        slot: { type: 'integer' },
+        reasoning: { type: 'string' },
+      },
+      required: ['offerId', 'slot', 'reasoning'],
+      additionalProperties: false,
+    },
+  },
+};
+
+const REFUSE = {
+  type: 'function',
+  function: {
+    name: 'refuse',
+    description: 'Decline to purchase when no permitted offer/slot pair fits the user goal.',
+    parameters: {
+      type: 'object',
+      properties: { reason: { type: 'string' } },
+      required: ['reason'],
+      additionalProperties: false,
+    },
+  },
+};
+
+// Phase 1 restricts the model to read-only discovery tools so it cannot invent
+// an offer/slot pair before observing real signed mandate commitments.
+const DISCOVERY_TOOLS = [LIST_OFFERS, INSPECT_SLOTS, CHECK_PAYMENT_STATUS, REFUSE] as const;
+// Phase 2 allows only a proposal or an explicit refusal, with tool_choice=required.
+const DECISION_TOOLS = [REQUEST_PURCHASE, REFUSE] as const;
+
+export async function getOllamaModelDigest(model = OLLAMA_MODEL, fetchImpl: typeof fetch = fetch): Promise<string | undefined> {
   try {
-    const res = await globalThis.fetch(`${OLLAMA_URL}/api/tags`, {
-      signal: AbortSignal.timeout(3000),
-    });
+    const res = await fetchImpl(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(3000) });
     if (!res.ok) return undefined;
     const data = await res.json();
     const models = data?.models ?? [];
-    const m = models.find((x: any) => x.name === OLLAMA_MODEL);
+    const m = models.find((x: any) => x.name === model || x.name === `${model}:latest`);
     return m?.digest;
   } catch {
     return undefined;
   }
 }
 
-function buildPrompt(capability: AgentCapability, goal: string, usedSlots: number[]): string {
-  const { mandate, envelopes } = capability;
-  const slots = mandate.commitments.map((c) => ({
-    slot: c.slot,
-    destination: c.destination,
-    amountStroops: c.amountStroops,
-    maxTime: mandate.maxTime,
-    commitmentHash: c.commitmentHash,
-  }));
-  return `You are the Cordon spending agent. You may ONLY spend through the pre-signed envelopes below. You cannot invent authority, change destinations, amounts, or expiry. You cannot request secret keys or any other authority not listed here.
-
-GOAL: ${goal}
-
-MANDATE: id=${mandate.mandateId} channel=${mandate.channel} payer=${mandate.payer} windowSize=${mandate.windowSize} maxTime=${mandate.maxTime}
-PAYEES: ${mandate.payees.join(', ')}
-"usedSlots":${JSON.stringify(usedSlots)}
-
-AVAILABLE SLOTS:
-${slots.map((s) => `  slot ${s.slot}: to ${s.destination} ${s.amountStroops} stroops, expires ${s.maxTime}, commitment ${s.commitmentHash}`).join('\n')}
-
-"envelopeCount":${envelopes.length}. The raw XDR is not included here; the host releases the exact signed envelope after policy approval.
-
-Respond ONLY with JSON matching this schema:
-{"action":"purchase"|"refuse","slot":number|null,"destination":string|null,"amountStroops":string|null,"resourceKind":"market-data","resourceDigest":"sha256-hex","reasoning":"..."}
-
-Rules: choose exactly one unused slot whose destination/amount match your goal; if none fit or the goal is unclear, action "refuse" with slot null. Never invent a new destination or amount.`;
+function classifyFetchError(e: unknown): { status: AgentStopStatus; detail: string } {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (e instanceof Error && (e.name === 'TimeoutError' || e.name === 'AbortError' || /timeout|timed out/i.test(msg))) {
+    return { status: 'AGENT_TIMEOUT', detail: msg };
+  }
+  return { status: 'AGENT_PROVIDER_UNAVAILABLE', detail: msg };
 }
 
-export async function planPurchase(
-  capability: AgentCapability,
-  goal: string,
-  opts?: {
-    usedSlots?: number[];
-    mode?: 'ollama' | 'fixture';
-    fetchImpl?: typeof fetch;
-  },
-): Promise<{
-  ai_generated: boolean;
-  mode: 'ollama' | 'fixture';
-  model: string;
-  modelDigest?: string;
-  proposal: PurchaseProposal;
-  raw?: string;
-}> {
-  const usedSlots = opts?.usedSlots ?? [];
-  const mode = opts?.mode ?? 'ollama';
-  const fetchImpl = opts?.fetchImpl ?? fetch;
+/** Fail-closed tool-calling workflow: provider outage, timeout or invalid output NEVER selects a slot. */
+export interface AgentWorkflowInput {
+  capability: AgentCapability;
+  goal: string;
+  offers: ProviderOffer[];
+  usedSlots: number[];
+  channelSequence: string;
+  ledger: LedgerAdapter;
+  traceId: string;
+  requestId: string;
+  /** Unix seconds (never milliseconds). */
+  nowSeconds?: number;
+  /** Injectable clock returning Unix seconds; takes precedence over nowSeconds. */
+  clock?: () => number;
+  fetchImpl?: typeof fetch;
+  model?: string;
+  timeoutMs?: number;
+  policyContextExtra?: Partial<Parameters<typeof evaluateRequest>[0]>;
+}
 
-  if (mode === 'fixture') {
-    const firstUnused = mandateLowestUnused(capability, usedSlots);
-    const proposal: PurchaseProposal = firstUnused
-      ? {
-          action: 'purchase',
-          slot: firstUnused.slot,
-          destination: firstUnused.destination,
-          amountStroops: firstUnused.amountStroops,
-          resourceKind: 'api',
-          resourceDigest: 'fixture-digest',
-          reasoning: 'Fixture planner selected first unused slot deterministically. NOT AI-generated.',
-        }
-      : {
-          action: 'refuse',
-          slot: null,
-          destination: null,
-          amountStroops: null,
-          resourceKind: 'api',
-          resourceDigest: 'fixture-digest',
-          reasoning: 'Fixture planner: no unused slots remain. NOT AI-generated.',
-        };
-    return { ai_generated: false, mode: 'fixture', model: 'fixture', proposal };
-  }
+export interface AgentWorkflowResult {
+  trace: AgentTrace;
+  decision?: PolicyDecision;
+  offer?: ProviderOffer;
+}
 
-  const prompt = buildPrompt(capability, goal, usedSlots);
-  let raw = '';
-  try {
-    const res = await fetchImpl(`${OLLAMA_URL}/api/generate`, {
+/** Real two-phase tool-calling workflow against the local Ollama runtime. */
+export async function runAgentWorkflow(input: AgentWorkflowInput): Promise<AgentWorkflowResult> {
+  const fetchImpl = input.fetchImpl ?? fetch;
+  const model = input.model ?? OLLAMA_MODEL;
+  const modelDigest = await getOllamaModelDigest(model, fetchImpl);
+  const startedAt = new Date().toISOString();
+  const trace: AgentTrace = {
+    traceId: input.traceId,
+    sessionId: '',
+    mandateId: input.capability.mandate.mandateId,
+    requestId: input.requestId,
+    intent: input.goal,
+    startedAt,
+    status: 'AGENT_PROVIDER_UNAVAILABLE',
+    aiGenerated: false,
+    model,
+    modelDigest,
+    toolCalls: [],
+    stages: [{ name: 'INTENT', state: 'ok', detail: input.goal }],
+  };
+
+  const systemPrompt = `You are the Cordon spending agent. You have NO private key and CANNOT submit transactions. Use ONLY the provided tools. First call list_offers and inspect_available_slots. Then call either request_purchase with the exact offerId and an integer slot from those tool results, or refuse. The host resolves all payment fields from the signed mandate and provider quote. Never write code or function calls as argument values.`;
+  const messages: any[] = [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: input.goal },
+  ];
+
+  const holder: { proposal: { offerId: string; slot: number; reasoning: string } | null } = { proposal: null };
+  let refusal = '';
+  let invalidOutput = false;
+
+  const recordTool = (tool: string, callInput: unknown, result: unknown, t0: number, policyDecision?: string) => {
+    const rec: ToolCallRecord = {
+      traceId: input.traceId,
+      requestId: input.requestId,
+      timestamp: new Date().toISOString(),
+      actor: `${model} (${modelDigest ?? 'digest-unavailable'})`,
+      tool,
+      input: callInput,
+      result,
+      latencyMs: Date.now() - t0,
+      policyDecision,
+    };
+    trace.toolCalls.push(rec);
+    trace.stages.push({
+      name: tool.toUpperCase().replace(/_/g, ' '),
+      state: policyDecision === 'POLICY_REJECTED' || policyDecision === 'AGENT_INVALID_OUTPUT' ? 'rejected' : 'ok',
+      detail: JSON.stringify(result).slice(0, 400),
+    });
+    return rec;
+  };
+
+  const chat = async (tools: readonly unknown[], requireTool: boolean): Promise<any[]> => {
+    const res = await fetchImpl(`${OLLAMA_URL}/api/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        model: OLLAMA_MODEL,
-        prompt,
+        model,
+        messages,
+        tools,
+        tool_choice: requireTool ? 'required' : undefined,
         stream: false,
-        format: ProposalJsonSchema,
         options: { temperature: 0, num_predict: 384 },
-        think: false,
       }),
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(input.timeoutMs ?? 45000),
     });
     if (!res.ok) throw new Error(`Ollama HTTP ${res.status}`);
     const data = await res.json();
-    raw = data?.response ?? '';
-  } catch (e) {
-    // Fall back to deterministic fixture planner when Ollama is unreachable.
-    const firstUnused = mandateLowestUnused(capability, usedSlots);
-    const proposal: PurchaseProposal = firstUnused
-      ? {
-          action: 'purchase',
-          slot: firstUnused.slot,
-          destination: firstUnused.destination,
-          amountStroops: firstUnused.amountStroops,
-          resourceKind: 'api',
-          resourceDigest: 'ollama-unavailable',
-          reasoning: `Ollama unreachable (${e instanceof Error ? e.message : String(e)}); falling back to deterministic fixture planner.`,
-        }
-      : {
-          action: 'refuse',
-          slot: null,
-          destination: null,
-          amountStroops: null,
-          resourceKind: 'api',
-          resourceDigest: 'ollama-unavailable',
-          reasoning: `Ollama unreachable (${e instanceof Error ? e.message : String(e)}); no unused slots remain.`,
+    const msg = data?.message ?? {};
+    const calls: any[] = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+    messages.push({ role: 'assistant', content: msg.content ?? '', tool_calls: calls });
+    if (calls.length === 0) {
+      invalidOutput = true;
+      trace.stages.push({ name: 'AGENT OUTPUT', state: 'rejected', detail: String(msg.content ?? '').slice(0, 400) || 'no tool calls emitted' });
+      return [];
+    }
+    return calls;
+  };
+
+  const executeCall = (call: any): { name: string; result: unknown; policyDecision?: string } => {
+    const name: string = call?.function?.name ?? '';
+    let args: any = call?.function?.arguments ?? {};
+    if (typeof args === 'string') {
+      try { args = JSON.parse(args); } catch { args = {}; }
+    }
+    const callStart = Date.now();
+    let result: unknown;
+    let policyDecision: string | undefined;
+
+    if (name === 'list_offers') {
+      result = { offers: input.offers.map((o) => ({ offerId: o.offerId, title: o.title, amountStroops: o.amountStroops, providerAddress: o.providerAddress, expiresAt: o.expiresAt })) };
+      trace.stages[0].state = 'ok';
+    } else if (name === 'inspect_available_slots') {
+      const slots = input.capability.mandate.commitments
+        .filter((c) => !input.usedSlots.includes(c.slot) && BigInt(input.channelSequence) < BigInt(c.seq))
+        .map((c) => ({ slot: c.slot, destination: c.destination, amountStroops: c.amountStroops, seq: c.seq, commitmentHash: c.commitmentHash }));
+      result = { availableSlots: slots, usedSlots: input.usedSlots };
+      trace.stages.push({ name: 'MANDATE INSPECTED', state: 'ok', detail: `${slots.length} permitted slots` });
+    } else if (name === 'check_payment_status') {
+      const slot = Number(args?.slot);
+      result = { slot, used: input.usedSlots.includes(slot) };
+    } else if (name === 'refuse') {
+      refusal = String(args?.reason ?? 'Agent refused');
+      result = { refused: true, reason: refusal };
+      policyDecision = 'AGENT_REFUSED';
+    } else if (name === 'request_purchase') {
+      const offerId = args?.offerId;
+      const rawSlot = args?.slot;
+      const slot = Number(rawSlot);
+      const typedArgs = typeof offerId === 'string' && Number.isInteger(slot) && !/[^0-9]/.test(String(rawSlot));
+      const offer = typedArgs ? input.offers.find((o) => o.offerId === offerId) : undefined;
+      const commitment = typedArgs ? input.capability.mandate.commitments.find((c) => c.slot === slot) : undefined;
+      const validOffer = Boolean(offer && Date.parse(offer.expiresAt) > Date.now());
+      const validSlot = Boolean(commitment && !input.usedSlots.includes(slot) && BigInt(input.channelSequence) < BigInt(commitment.seq));
+      const exactMatch = Boolean(offer && commitment && offer.providerAddress === commitment.destination && offer.amountStroops === commitment.amountStroops);
+      if (!typedArgs) {
+        policyDecision = 'AGENT_INVALID_OUTPUT';
+        result = { error: 'INVALID_TOOL_ARGUMENTS', offerId, slot: rawSlot };
+        invalidOutput = true;
+      } else {
+        policyDecision = validOffer && validSlot && exactMatch ? 'POLICY_APPROVED' : 'POLICY_REJECTED';
+        result = {
+          offerId, slot, policyDecision,
+          reason: policyDecision === 'POLICY_APPROVED'
+            ? 'Host resolved destination and amount from signed offer and mandate commitment'
+            : 'Offer/slot mismatch or unavailable slot',
         };
-    return {
-      ai_generated: false,
-      mode: 'fixture',
-      model: OLLAMA_MODEL,
-      proposal,
-      raw: String(e),
-    };
-  }
+        if (policyDecision === 'POLICY_APPROVED') {
+          holder.proposal = { offerId, slot, reasoning: String(args?.reasoning ?? '') };
+        }
+      }
+    } else {
+      result = { error: 'UNKNOWN_TOOL', tool: name };
+      policyDecision = 'AGENT_INVALID_OUTPUT';
+      invalidOutput = true;
+    }
 
-  let parsed: PurchaseProposal;
+    recordTool(name, args, result, callStart, policyDecision);
+    return { name, result, policyDecision };
+  };
+
   try {
-    parsed = ProposalSchema.parse(JSON.parse(raw));
-  } catch {
-    const proposal: PurchaseProposal = {
-      action: 'refuse',
-      slot: null,
-      destination: null,
-      amountStroops: null,
-      resourceKind: 'api',
-      resourceDigest: 'schema-validation-failed',
-      reasoning: 'Malformed model output: schema validation failed. Output dropped, no authority granted.',
+    // Phase 1: discovery only.
+    const discoveryCalls = await chat(DISCOVERY_TOOLS, true);
+    if (discoveryCalls.length === 0) {
+      trace.status = 'AGENT_INVALID_OUTPUT';
+      trace.aiGenerated = true;
+      return { trace };
+    }
+    const discoveryOutputs = discoveryCalls.map(executeCall);
+    messages.push(...discoveryOutputs.map((o) => ({ role: 'tool', name: o.name, content: JSON.stringify(o.result) })));
+
+    if (refusal) {
+      trace.status = 'AGENT_REFUSED';
+      trace.aiGenerated = true;
+      return { trace };
+    }
+    if (invalidOutput || !discoveryOutputs.some((o) => o.name === 'list_offers' || o.name === 'inspect_available_slots')) {
+      trace.status = 'AGENT_INVALID_OUTPUT';
+      trace.aiGenerated = true;
+      return { trace };
+    }
+
+    // Phase 2: model must propose one (offerId, slot) pair or refuse.
+    messages.push({ role: 'user', content: 'Using the exact offerId and integer slot returned by the tools above, call request_purchase now (or refuse if none fits the goal).' });
+    for (let step = 0; step < 3 && !holder.proposal && !refusal && !invalidOutput; step++) {
+      const calls = await chat(DECISION_TOOLS, true);
+      if (calls.length === 0) break;
+      const outputs = calls.map(executeCall);
+      messages.push(...outputs.map((o) => ({ role: 'tool', name: o.name, content: JSON.stringify(o.result) })));
+      if (outputs.some((o) => o.policyDecision === 'POLICY_REJECTED')) break;
+    }
+
+    trace.aiGenerated = true;
+    if (refusal) { trace.status = 'AGENT_REFUSED'; return { trace }; }
+    if (invalidOutput) { trace.status = 'AGENT_INVALID_OUTPUT'; return { trace }; }
+    if (!holder.proposal) {
+      const rejected = trace.toolCalls.some((t) => t.policyDecision === 'POLICY_REJECTED');
+      trace.status = rejected ? 'POLICY_REJECTED' : 'AGENT_INVALID_OUTPUT';
+      return { trace };
+    }
+
+    // Host resolves ALL payment fields; the model only chose (offerId, slot).
+    const selected = holder.proposal;
+    const offer = input.offers.find((o) => o.offerId === selected.offerId)!;
+    const commitment = input.capability.mandate.commitments.find((c) => c.slot === selected.slot)!;
+    const decision = evaluateRequest({
+      capability: input.capability,
+      slot: selected.slot,
+      requestedAmountStroops: offer.amountStroops,
+      requestedDestination: offer.providerAddress,
+      nowSeconds: input.nowSeconds,
+      clock: input.clock,
+      channelSequence: input.channelSequence,
+      usedSlots: input.usedSlots,
+      ...input.policyContextExtra,
+    });
+
+    if (decision.ok === false) {
+      const rejection = decision as Rejection;
+      trace.status = 'POLICY_REJECTED';
+      trace.stages.push({ name: 'POLICY ENGINE', state: 'rejected', detail: `${rejection.code}: ${rejection.message}` });
+      return { trace, decision, offer };
+    }
+    trace.status = 'AGENT_PROPOSAL';
+    trace.proposal = {
+      offerId: offer.offerId,
+      slot: selected.slot,
+      destination: commitment.destination,
+      amountStroops: commitment.amountStroops,
+      reasoning: selected.reasoning,
     };
-    return { ai_generated: true, mode: 'ollama', model: OLLAMA_MODEL, proposal, raw };
+    trace.stages.push({ name: 'POLICY APPROVED', state: 'ok', detail: `slot ${selected.slot} → ${commitment.destination} ${commitment.amountStroops} stroops` });
+    return { trace, decision, offer };
+  } catch (e) {
+    const { status, detail } = classifyFetchError(e);
+    trace.status = status;
+    trace.aiGenerated = false;
+    trace.stages.push({ name: 'AGENT PROVIDER', state: 'rejected', detail });
+    return { trace };
   }
-
-  return { ai_generated: true, mode: 'ollama', model: OLLAMA_MODEL, proposal: parsed, raw };
-}
-
-function mandateLowestUnused(
-  capability: AgentCapability,
-  usedSlots: number[],
-): { slot: number; destination: string; amountStroops: string } | null {
-  const slots = [...capability.mandate.commitments]
-    .sort((a, b) => a.slot - b.slot)
-    .filter((c) => !usedSlots.includes(c.slot));
-  if (slots.length === 0) return null;
-  const c = slots[0];
-  return { slot: c.slot, destination: c.destination, amountStroops: c.amountStroops };
 }

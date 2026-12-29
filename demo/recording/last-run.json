@@ -1,0 +1,73 @@
+{
+  "mandateId": "18a2ac55968b05532531840a17d961e911ae3f873a0b872e1e8a87c94ead38b7",
+  "txHash": "5ff854703e693ae5152b4cc4aa8b17761c13adc092d0af756853ca29b380e16a",
+  "ledger": 6503315,
+  "providerAddress": "GAH6XQEJG3HL7OVHBLW2GCXDYECJQ6RLCSPZAZVIU3SEL5F75KLZ3CMI",
+  "videoPath": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/page@95cb21d4e7e9f6d72bc7fd8eda7936f7.webm",
+  "timeline": [
+    {
+      "name": "open-app",
+      "t": 1.71
+    },
+    {
+      "name": "product-architecture",
+      "t": 9.84
+    },
+    {
+      "name": "issue-mandate",
+      "t": 14.61
+    },
+    {
+      "name": "mandate-issued",
+      "t": 26.16
+    },
+    {
+      "name": "sequence-window",
+      "t": 27.96
+    },
+    {
+      "name": "agent-proposal",
+      "t": 33.01
+    },
+    {
+      "name": "run-agent",
+      "t": 59.36
+    },
+    {
+      "name": "settled tx=5ff854703e693ae5152b4cc4aa8b17761c13adc092d0af756853ca29b380e16a ledger=6503315",
+      "t": 85.84
+    },
+    {
+      "name": "open-stellar-expert",
+      "t": 88.34
+    },
+    {
+      "name": "attack-suite",
+      "t": 102.09
+    },
+    {
+      "name": "lab: Attack suite complete: 12 blocked, 0 failed, 1 skipped (of 13 total).",
+      "t": 107.45
+    },
+    {
+      "name": "revoke",
+      "t": 110.45
+    },
+    {
+      "name": "revoke: Revocation submitted · ledger 6503322 · 60f956a5715a…a1dba4e910 · reconciliation updated.",
+      "t": 117.55
+    },
+    {
+      "name": "verify",
+      "t": 121.93
+    },
+    {
+      "name": "verify: Verification passed: all checks satisfied.",
+      "t": 122.55
+    },
+    {
+      "name": "complete",
+      "t": 129.11
+    }
+  ]
+}

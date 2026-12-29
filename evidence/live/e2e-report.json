@@ -1,0 +1,156 @@
+{
+  "executedAt": "2026-12-29T11:04:26.867Z",
+  "baseUrl": "http://127.0.0.1:8787",
+  "network": "stellar-testnet",
+  "identities": {
+    "ownerPublicKey": "28edb8e0ca6b510cc16369d00d92200110d8c1d3fcf23e97b9f2642f2acf843e",
+    "auditorPublicKey": "4cf65c2dd50487606e5c383a3e85c47d01a9d825ee363ab35bffc2a6e9bcae34",
+    "providerPublicKey": "0febc08936cebfbaa70aeda30ae3c104987a2b149f9066a8a6e445f4bfea979d",
+    "providerStellarAddress": "GAH6XQEJG3HL7OVHBLW2GCXDYECJQ6RLCSPZAZVIU3SEL5F75KLZ3CMI",
+    "distinct": true
+  },
+  "mandateId": "ae184625ea863de02643ded1c5350ef2011b26b29f788cbe66456474329a4ea0",
+  "goal": "Fetch the live XLM/USD market snapshot using an available offer and permitted slot",
+  "settlement": {
+    "txHash": "f41f6ba388062dcd60b8f9b06a6c6f85f69d61b2fe4a1b6ec7b5a74e67b75712",
+    "ledger": 6503716,
+    "verificationChecks": 17,
+    "verificationOk": true,
+    "receiptDigest": "5aab22100de936b5a24f93b5b272969db01676d7e5efb77c8be4ebb47f61806b"
+  },
+  "agentTrace": {
+    "status": "AGENT_PROPOSAL",
+    "model": "llama3.2:latest",
+    "modelDigest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+    "toolCalls": [
+      {
+        "tool": "list_offers",
+        "latencyMs": 1
+      },
+      {
+        "tool": "inspect_available_slots",
+        "latencyMs": 0
+      },
+      {
+        "tool": "request_purchase",
+        "policyDecision": "POLICY_APPROVED",
+        "latencyMs": 1
+      }
+    ],
+    "stages": [
+      {
+        "name": "INTENT",
+        "state": "ok",
+        "detail": "Fetch the live XLM/USD market snapshot using an available offer and permitted slot"
+      },
+      {
+        "name": "LIST OFFERS",
+        "state": "ok",
+        "detail": "{\"offers\":[{\"offerId\":\"xlm-usd-market-snapshot\",\"title\":\"Live XLM/USD market snapshot\",\"amountStroops\":\"20000\",\"providerAddress\":\"GAH6XQEJG3HL7OVHBLW2GCXDYECJQ6RLCSPZAZVIU3SEL5F75KLZ3CMI\",\"expiresAt\":\"2026-12-29T11:18:40.034Z\"}]}"
+      },
+      {
+        "name": "MANDATE INSPECTED",
+        "state": "ok",
+        "detail": "1 permitted slots"
+      },
+      {
+        "name": "INSPECT AVAILABLE SLOTS",
+        "state": "ok",
+        "detail": "{\"availableSlots\":[{\"slot\":1,\"destination\":\"GAH6XQEJG3HL7OVHBLW2GCXDYECJQ6RLCSPZAZVIU3SEL5F75KLZ3CMI\",\"amountStroops\":\"20000\",\"seq\":\"27933226047635457\",\"commitmentHash\":\"2163dcd865c76f43075adf9ebc894eb861369048c2cf590abca4cb39ec85bab0\"}],\"usedSlots\":[]}"
+      },
+      {
+        "name": "REQUEST PURCHASE",
+        "state": "ok",
+        "detail": "{\"offerId\":\"xlm-usd-market-snapshot\",\"slot\":1,\"policyDecision\":\"POLICY_APPROVED\",\"reason\":\"Host resolved destination and amount from signed offer and mandate commitment\"}"
+      },
+      {
+        "name": "POLICY APPROVED",
+        "state": "ok",
+        "detail": "slot 1 → GAH6XQEJG3HL7OVHBLW2GCXDYECJQ6RLCSPZAZVIU3SEL5F75KLZ3CMI 20000 stroops"
+      }
+    ]
+  },
+  "delivery": {
+    "offering": "xlm-usd-market-snapshot",
+    "sourceAttribution": "Data from CoinGecko public API (no API key)",
+    "canonicalBytesHash": "5aab22100de936b5a24f93b5b272969db01676d7e5efb77c8be4ebb47f61806b",
+    "payload": {
+      "source": "CoinGecko",
+      "asset": "XLM",
+      "currency": "USD",
+      "priceUsd": 0.109142,
+      "change24hPct": -1.0808740559527057,
+      "observedAt": "2026-12-29T11:04:05.942Z"
+    },
+    "receipt": {
+      "version": 1,
+      "offerId": "xlm-usd-market-snapshot",
+      "resourceId": "xlm-usd-market-snapshot:f41f6ba388062dcd60b8f9b06a6c6f85f69d61b2fe4a1b6ec7b5a74e67b75712",
+      "txHash": "f41f6ba388062dcd60b8f9b06a6c6f85f69d61b2fe4a1b6ec7b5a74e67b75712",
+      "mandateId": "ae184625ea863de02643ded1c5350ef2011b26b29f788cbe66456474329a4ea0",
+      "channel": "GAVX3EP2DCFAMCPWILNBYSTKG2DRXY4BZYLUD7OCUTVSLDIXX3XRI4AN",
+      "seq": "27933226047635457",
+      "digest": "5aab22100de936b5a24f93b5b272969db01676d7e5efb77c8be4ebb47f61806b",
+      "contentType": "application/json",
+      "deliveredAt": "2026-12-29T11:04:05.943Z",
+      "providerPublicKey": "0febc08936cebfbaa70aeda30ae3c104987a2b149f9066a8a6e445f4bfea979d",
+      "deliveryId": "dfc02b9e75b879b48e27dd7d3cfd70d517a10fb6281270e3a70b949f649ba701",
+      "providerSignature": "d94e5d21172f4117e518dbc52aadf3d3fe8f49bb9bbd7b35829ad680abf431a02e6414b86a067437047a0157612a10d7d71654bc5f130153215bf4d2eec00c07"
+    }
+  },
+  "attackSummary": {
+    "total": 13,
+    "executedCount": 12,
+    "blockedCount": 12,
+    "failedCount": 0,
+    "skippedCount": 1,
+    "errorCount": 0
+  },
+  "revocation": {
+    "mandateId": "ae184625ea863de02643ded1c5350ef2011b26b29f788cbe66456474329a4ea0",
+    "channel": "GAVX3EP2DCFAMCPWILNBYSTKG2DRXY4BZYLUD7OCUTVSLDIXX3XRI4AN",
+    "bumpTo": "27933226047635457",
+    "txHash": "a954a34d35fb911f6a12e9be453502783b0457e1bbca58da396352596dce1837",
+    "ledger": 6503718
+  },
+  "postRevocation": {
+    "status": "POLICY_REJECTED",
+    "spent": false
+  },
+  "reconciliation": {
+    "mandateId": "ae184625ea863de02643ded1c5350ef2011b26b29f788cbe66456474329a4ea0",
+    "channel": "GAVX3EP2DCFAMCPWILNBYSTKG2DRXY4BZYLUD7OCUTVSLDIXX3XRI4AN",
+    "channelSequence": "27933226047635458",
+    "confirmedBumpTo": "27933226047635457",
+    "revocationTxHash": "a954a34d35fb911f6a12e9be453502783b0457e1bbca58da396352596dce1837",
+    "now": 1798542263871,
+    "settledStroops": "20000",
+    "remainingStroops": "0",
+    "entries": [
+      {
+        "slot": 1,
+        "seq": "27933226047635457",
+        "commitmentHash": "2163dcd865c76f43075adf9ebc894eb861369048c2cf590abca4cb39ec85bab0",
+        "state": "SETTLED",
+        "txHash": "f41f6ba388062dcd60b8f9b06a6c6f85f69d61b2fe4a1b6ec7b5a74e67b75712",
+        "detail": "Settled in ledger 6503716 as f41f6ba388062dcd60b8f9b06a6c6f85f69d61b2fe4a1b6ec7b5a74e67b75712",
+        "evidence": {
+          "sourceAccount": "GAVX3EP2DCFAMCPWILNBYSTKG2DRXY4BZYLUD7OCUTVSLDIXX3XRI4AN",
+          "opSource": "GC7GGMIHXGK56QHTE6CJVD56L7AN3ILVSY3NXN6JIVEXK42QFVFRYESM",
+          "destination": "GAH6XQEJG3HL7OVHBLW2GCXDYECJQ6RLCSPZAZVIU3SEL5F75KLZ3CMI",
+          "amountStroops": "20000",
+          "memoHex": "2163dcd865c76f43075adf9ebc894eb861369048c2cf590abca4cb39ec85bab0",
+          "ledger": 6503716,
+          "successful": true
+        }
+      }
+    ],
+    "totals": {
+      "SETTLED": 1,
+      "FENCED": 0,
+      "EXPIRED": 0,
+      "PENDING": 0,
+      "ANOMALY": 0
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "receiptId": "80babd7050edc42fd064e5fe2d46c9aa09353e2d6a5bdc722d1bbd99d7eb1679",
+  "version": 1,
+  "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
+  "policyHash": "4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb",
+  "slot": 1,
+  "seq": "27933028479139841",
+  "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
+  "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+  "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+  "amountStroops": "20000",
+  "maxTime": 1798542589,
+  "commitmentHash": "a1c822a68f2e07b32ffd3d820ce541b229c480bc535b0d65bbef55b5d95e98ca",
+  "txHash": "fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40",
+  "ledger": 6503667,
+  "settlementMode": "stellar-testnet",
+  "createdAt": "2026-12-29T10:59:57.498Z",
+  "resource": {
+    "kind": "api",
+    "digest": "sha256:demo-resource-1"
+  },
+  "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
+  "auditorSignature": "7a972e300d4831cd3a613ab30418f7a5fc2aa7504d2e3c2ac204d18f84f82e80615894cebd7fb55c8f142556e9d2af7c83c44c6d73c40ac0f105a15235e23102"
+}

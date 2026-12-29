@@ -1,0 +1,42 @@
+1
+00:00:00,350 --> 00:00:10,977
+Autonomous agents need spending authority on Stellar, but a wallet key grants
+permanent, unbounded authority. Cordon replaces the key with a finite set of
+pre-signed payment envelopes.
+
+2
+00:00:11,377 --> 00:00:23,717
+The owner issues a mandate on a dedicated channel account. Each slot is a signed
+Stellar transaction with a fixed destination, a fixed amount, an expiry, and a
+32-byte commitment hash carried in MemoHash.
+
+3
+00:00:24,117 --> 00:00:37,755
+Every envelope targets the next sequence number of that channel source account.
+Stellar requires strictly sequential transactions, so a single BumpSequence from
+the owner can fence every unused slot at once — all or nothing, on-chain.
+
+4
+00:00:38,155 --> 00:00:49,401
+Here is a real testnet payment from this session. The agent holds no private key;
+the host submits the exact signed envelope after deterministic policy approval,
+and Horizon confirms it on the ledger.
+
+5
+00:00:51,515 --> 00:01:04,116
+You can verify the transaction hash independently on Stellar Expert: channel
+source, exact sequence number, MemoHash commitment, payment operation, asset,
+destination, amount and time bounds.
+
+6
+00:01:07,155 --> 00:01:20,618
+Now the owner broadcasts BumpSequence. Unspent envelopes are fenced on-chain,
+while settled payments remain settled. Replaying an unused envelope returns
+Horizon's exact tx-bad-seq error — enforced by the network.
+
+7
+00:01:21,018 --> 00:01:39,811
+Every receipt is checked against Horizon, the signed mandate, the disclosed
+service auditor key, and the provider's delivery signature. Keyless agent
+execution, sequence-fenced authority, on-chain revocation, independent payment
+reconciliation — Cordon. Stellar testnet only, no monetary value.

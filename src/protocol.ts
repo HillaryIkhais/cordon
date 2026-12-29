@@ -58,6 +58,7 @@ export const MandateBundleSchema = z.object({
   channelSecret: z.string().optional(),
   payerSecret: z.string().optional(),
   ownerSecret: z.string().optional(),
+  sessionId: z.string().min(1).optional(),
 });
 
 export type MandateBundle = z.infer<typeof MandateBundleSchema>;
@@ -97,6 +98,49 @@ export const SettlementReceiptSchema = z.object({
 
 export type SettlementReceipt = z.infer<typeof SettlementReceiptSchema>;
 
+export const DeliveryReceiptSchema = z.object({
+  version: z.literal(1),
+  deliveryId: z.string().regex(HEX64),
+  offerId: z.string().min(1),
+  resourceId: z.string().min(1),
+  txHash: z.string().regex(HEX64),
+  mandateId: z.string().regex(HEX64),
+  channel: z.string().regex(G_ADDRESS),
+  seq: z.string().regex(/^[1-9][0-9]*$/),
+  digest: z.string().regex(HEX64),
+  contentType: z.string().min(1),
+  deliveredAt: z.string().datetime(),
+  providerPublicKey: z.string().regex(HEX64),
+  providerSignature: z.string().regex(HEX128),
+});
+
+export type DeliveryReceipt = z.infer<typeof DeliveryReceiptSchema>;
+
+export const ProviderOfferSchema = z.object({
+  offerId: z.string().min(1),
+  title: z.string().min(1),
+  description: z.string().min(1),
+  resourceKind: z.string().min(1),
+  endpoint: z.string().url(),
+  providerAddress: z.string().regex(G_ADDRESS),
+  asset: z.literal('XLM'),
+  amountStroops: z.string().regex(STROOPS),
+  expiresAt: z.string().datetime(),
+  sourceAttribution: z.string().min(1),
+});
+
+export type ProviderOffer = z.infer<typeof ProviderOfferSchema>;
+
+export interface DeliveredResource {
+  offerId: string;
+  resourceId: string;
+  contentType: string;
+  payload: unknown;
+  canonicalBytesHash: string;
+  receipt: DeliveryReceipt;
+  sourceAttribution: string;
+}
+
 export const ErrorCodeSchema = z.enum([
   'MANDATE_SIGNATURE_INVALID',
   'SLOT_OUT_OF_RANGE',
@@ -115,6 +159,10 @@ export const ErrorCodeSchema = z.enum([
   'RATE_LIMIT_EXCEEDED',
   'CONCURRENT_SUBMISSION',
   'NETWORK_ERROR',
+  'IN_FLIGHT',
+  'TREE_TOO_LARGE',
+  'IDEMPOTENCY_CONFLICT',
+  'TIMESTAMP_UNIT_INVALID',
 ]);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 
@@ -129,6 +177,7 @@ export interface Rejection {
 
 export interface PolicyDecisionSuccess {
   ok: true;
+  // type discriminant ensures exhaustive narrowing against Rejection
   slot: number;
   envelopeXdr: string;
   commitmentHash: string;
@@ -161,12 +210,25 @@ export interface ReconciliationEntry {
   state: ReconciliationState;
   txHash?: string;
   detail: string;
+  evidence?: {
+    sourceAccount?: string;
+    opSource?: string;
+    destination?: string;
+    amountStroops?: string;
+    memoHex?: string;
+    bumpTo?: string;
+    bumpTxHash?: string;
+    ledger?: number;
+    successful?: boolean;
+  };
 }
 
 export interface ReconciliationReport {
   mandateId: string;
   channel: string;
   channelSequence: string;
+  confirmedBumpTo?: string;
+  revocationTxHash?: string;
   now: number;
   settledStroops: string;
   remainingStroops: string;
@@ -197,12 +259,23 @@ export interface LedgerTxFact {
   }>;
 }
 
+export interface SubmitResult {
+  ok: boolean;
+  hash?: string;
+  ledger?: number;
+  code?: string; // exact Horizon result code e.g. tx_bad_seq
+  status?: number;
+  message?: string;
+  reconciled?: boolean; // true when outcome was recovered after ambiguous network failure
+}
+
 export interface LedgerAdapter {
   readonly network: 'stellar-testnet' | 'fixture';
   loadAccountSequence(account: string): Promise<string>;
   submitEnvelope(xdr: string): Promise<{ hash: string; ledger: number }>;
+  submitEnvelopeRaw(xdr: string): Promise<SubmitResult>;
   getTransaction(hash: string): Promise<LedgerTxFact | null>;
-  getTransactionsForAccount(account: string, limit?: number): Promise<LedgerTxFact[]>;
+  getTransactionsForAccount(account: string, limit?: number, seqRange?: { min: string; max: string }): Promise<LedgerTxFact[]>;
 }
 
 export interface PolicyContext {
@@ -210,18 +283,44 @@ export interface PolicyContext {
   slot: number;
   requestedAmountStroops?: string;
   requestedDestination?: string;
-  now?: number;
+  /** Unix seconds (never milliseconds). Mandate maxTime is Unix seconds. */
+  nowSeconds?: number;
+  /** Injectable clock returning Unix seconds; takes precedence over nowSeconds. */
+  clock?: () => number;
   channelSequence: string;
   usedSlots?: number[];
   parentRevoked?: boolean;
   recentRequests?: number;
+  delegation?: DelegationCheckResult;
 }
+
+export interface DelegationCheckResult {
+  ok: boolean;
+  code?: ErrorCode;
+  message?: string;
+}
+
+export interface RevocationEntry {
+  mandateId: string;
+  txHash: string;
+  ledger: number;
+  createdAt: string;
+  bumpTo?: string;
+  channel?: string;
+}
+
+export type AttackStatus =
+  | 'EXECUTED_AND_BLOCKED'
+  | 'EXECUTED_AND_NOT_BLOCKED'
+  | 'SKIPPED'
+  | 'ERROR';
 
 export interface AttackResult {
   id: string;
   name: string;
   category: string;
-  expectedCode: ErrorCode;
+  expectedCode: ErrorCode | 'tx_bad_seq';
+  status: AttackStatus;
   blocked: boolean;
   actualCode: string;
   evidence: Record<string, unknown>;
@@ -230,27 +329,61 @@ export interface AttackResult {
 
 export interface AttackSuiteResult {
   attacks: AttackResult[];
-  blockedCount: number;
   total: number;
+  executedCount: number;
+  blockedCount: number;
+  failedCount: number;
+  skippedCount: number;
+  errorCount: number;
+  liveReplayEvidence?: {
+    status: string;
+    txHash?: string;
+    horizonCode?: string;
+    note: string;
+  };
 }
 
-export interface PurchaseProposal {
-  action: 'purchase' | 'refuse';
-  slot: number | null;
-  destination: string | null;
-  amountStroops: string | null;
-  resourceKind: string;
-  resourceDigest: string;
-  reasoning: string;
+export type AgentStopStatus =
+  | 'AGENT_PROPOSAL'
+  | 'AGENT_PROVIDER_UNAVAILABLE'
+  | 'AGENT_TIMEOUT'
+  | 'AGENT_INVALID_OUTPUT'
+  | 'AGENT_REFUSED'
+  | 'POLICY_REJECTED';
+
+export interface ToolCallRecord {
+  traceId: string;
+  requestId: string;
+  timestamp: string;
+  actor: string;
+  tool: string;
+  input: unknown;
+  result: unknown;
+  latencyMs: number;
+  policyDecision?: string;
 }
 
-export interface PlanResult {
-  ai_generated: boolean;
-  mode: 'ollama' | 'fixture';
-  model: string;
+export interface AgentTrace {
+  traceId: string;
+  sessionId: string;
+  mandateId: string;
+  requestId: string;
+  intent: string;
+  startedAt: string;
+  status: AgentStopStatus;
+  aiGenerated: boolean;
+  model?: string;
   modelDigest?: string;
-  proposal: PurchaseProposal;
-  raw?: string;
+  toolCalls: ToolCallRecord[];
+  stages: Array<{ name: string; state: 'ok' | 'rejected' | 'skipped'; detail: string }>;
+  proposal?: {
+    offerId: string;
+    slot: number;
+    destination: string;
+    amountStroops: string;
+    reasoning: string;
+  };
+  outcome?: Record<string, unknown>;
 }
 
 export function stroopsToXlm(stroops: string): string {

@@ -1,0 +1,96 @@
+name: Live Stellar Testnet Proof
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_live_testnet:
+        description: "Type YES to confirm: this creates real Stellar TESTNET transactions (no monetary value) using the provided secrets."
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  live-proof:
+    name: Run live testnet proof
+    if: ${{ github.event.inputs.confirm_live_testnet == 'YES' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: live-testnet-proof
+    env:
+      CORDON_MODE: stellar-testnet
+      # Operator-supplied secrets (configure in GitHub Actions secrets/environment).
+      # NEVER hardcode real seeds. These identities must be distinct Ed25519 seeds.
+      CORDON_OWNER_SECRET: ${{ secrets.CORDON_OWNER_SECRET }}
+      CORDON_AUDITOR_SECRET: ${{ secrets.CORDON_AUDITOR_SECRET }}
+      CORDON_PROVIDER_SECRET: ${{ secrets.CORDON_PROVIDER_SECRET }}
+      # Optional: set a stable encryption key so sealed secrets are restart-persistent.
+      CORDON_DATA_KEY: ${{ secrets.CORDON_DATA_KEY }}
+      # Optional overrides:
+      CORDON_HORIZON: ${{ vars.CORDON_HORIZON }}
+      OLLAMA_URL: ${{ vars.OLLAMA_URL }}
+      OLLAMA_MODEL: ${{ vars.OLLAMA_MODEL }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Safety notice
+        run: |
+          echo "::warning::Running LIVE Stellar testnet proof. This will create real on-chain TESTNET transactions (testnet XLM has no monetary value)."
+          echo "Mode: $CORDON_MODE"
+          echo "Horizon: ${CORDON_HORIZON:-https://horizon-testnet.stellar.org}"
+
+      - name: Validate required secrets are present
+        env:
+          OWNER: ${{ secrets.CORDON_OWNER_SECRET }}
+          AUDITOR: ${{ secrets.CORDON_AUDITOR_SECRET }}
+          PROVIDER: ${{ secrets.CORDON_PROVIDER_SECRET }}
+        run: |
+          missing=0
+          for name in OWNER AUDITOR PROVIDER; do
+            val="${!name}"
+            if [ -z "$val" ]; then
+              echo "::error::Missing required secret CORDON_${name}_SECRET"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Configure CORDON_OWNER_SECRET, CORDON_AUDITOR_SECRET, CORDON_PROVIDER_SECRET as repository/environment secrets."
+            echo "Each must be a 64-char hex Ed25519 seed and all three must be DISTINCT."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run live proof (creates real testnet transactions)
+        run: npm run proof
+
+      - name: Upload proof evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-proof-evidence-${{ github.run_id }}
+          path: |
+            evidence/testnet/**
+            evidence/live/**
+          if-no-files-found: warn
+          retention-days: 30
+
+  confirmation-required:
+    name: Confirmation required
+    if: ${{ github.event.inputs.confirm_live_testnet != 'YES' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse to run without explicit confirmation
+        run: |
+          echo "::error::Live proof not executed. Re-run workflow_dispatch and set confirm_live_testnet to YES."
+          echo "This workflow creates real Stellar TESTNET transactions and requires operator-supplied secrets."
+          exit 1

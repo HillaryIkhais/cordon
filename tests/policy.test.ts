@@ -35,6 +35,10 @@ class InMemoryLedger implements LedgerAdapter {
     return { hash: Buffer.from(tx.hash()).toString('hex'), ledger: this.nextLedger++ };
   }
 
+  async submitEnvelopeRaw(xdr: string) {
+    return { ok: true, ...(await this.submitEnvelope(xdr)) };
+  }
+
   async getTransaction(_hash: string): Promise<LedgerTxFact | null> {
     return null;
   }
@@ -83,7 +87,7 @@ function makeContext(capability: AgentCapability, overrides: Partial<PolicyConte
   return {
     capability,
     slot: 1,
-    now: NOW_SECONDS,
+    nowSeconds: NOW_SECONDS,
     channelSequence: (BigInt(capability.mandate.baseSeq)).toString(),
     ...overrides,
   };
@@ -231,11 +235,27 @@ describe('policy evaluation', () => {
       expectRejection(evaluateRequest(makeContext(tampered)), 'MANDATE_SIGNATURE_INVALID');
     });
 
-    it('MANDATE_EXPIRED when now > maxTime, but not when now == maxTime', async () => {
+    it('MANDATE_EXPIRED when nowSeconds > maxTime, but not before or at maxTime', async () => {
       const capability = await issueCapability();
-      expect(evaluateRequest(makeContext(capability, { now: MAX_TIME })).ok).toBe(true);
-      expectRejection(evaluateRequest(makeContext(capability, { now: MAX_TIME + 1 })), 'MANDATE_EXPIRED');
+      expect(evaluateRequest(makeContext(capability, { nowSeconds: MAX_TIME - 1 })).ok).toBe(true);
+      expect(evaluateRequest(makeContext(capability, { nowSeconds: MAX_TIME })).ok).toBe(true);
+      expectRejection(evaluateRequest(makeContext(capability, { nowSeconds: MAX_TIME + 1 })), 'MANDATE_EXPIRED');
       expect(evaluateRequest(makeContext(capability)).ok).toBe(true);
+    });
+
+    it('rejects millisecond timestamps instead of interpreting them as Unix seconds', async () => {
+      const capability = await issueCapability();
+      const ms = MAX_TIME * 1000;
+      expectRejection(evaluateRequest(makeContext(capability, { nowSeconds: ms })), 'TIMESTAMP_UNIT_INVALID');
+      expectRejection(evaluateRequest(makeContext(capability, { clock: () => ms })), 'TIMESTAMP_UNIT_INVALID');
+      expectRejection(evaluateRequest(makeContext(capability, { nowSeconds: NaN })), 'TIMESTAMP_UNIT_INVALID');
+    });
+
+    it('uses an injectable Unix-seconds clock and prefers it over nowSeconds', async () => {
+      const capability = await issueCapability();
+      expect(evaluateRequest(makeContext(capability, { clock: () => MAX_TIME - 1, nowSeconds: MAX_TIME + 10 })).ok).toBe(true);
+      expect(evaluateRequest(makeContext(capability, { clock: () => MAX_TIME })).ok).toBe(true);
+      expectRejection(evaluateRequest(makeContext(capability, { clock: () => MAX_TIME + 1 })), 'MANDATE_EXPIRED');
     });
 
     it('CHANNEL_FENCED when channelSequence >= commitment.seq, but not one below', async () => {
@@ -415,7 +435,7 @@ describe('policy evaluation', () => {
       };
       return makeContext(tampered, {
         slot: 1,
-        now: MAX_TIME + 100,
+        nowSeconds: MAX_TIME + 100,
         channelSequence: (BigInt(capability.mandate.baseSeq) + 100n).toString(),
         usedSlots: [1],
         requestedDestination: deterministicKeypair(88).publicKey(),
@@ -445,7 +465,7 @@ describe('policy evaluation', () => {
             { ...capability, envelopes: ['garbage', 'garbage', 'garbage'] },
             {
               slot: 1,
-              now: NOW_SECONDS,
+              nowSeconds: NOW_SECONDS,
               channelSequence: fenceSeq,
               usedSlots: [],
               parentRevoked: true,
@@ -569,9 +589,9 @@ describe('policy evaluation', () => {
       const healthy = makeContext(capability);
       // Apply stages cumulatively starting from an all-failures context.
       Object.assign(ctx, healthy);
-      ctx.now = MAX_TIME + 100;
+      ctx.nowSeconds = MAX_TIME + 100;
       expectRejection(evaluateRequest(ctx), 'MANDATE_EXPIRED');
-      ctx.now = NOW_SECONDS;
+      ctx.nowSeconds = NOW_SECONDS;
       ctx.channelSequence = (BigInt(capability.mandate.baseSeq) + 100n).toString();
       expectRejection(evaluateRequest(ctx), 'CHANNEL_FENCED');
       ctx.channelSequence = makeContext(capability).channelSequence;

@@ -1,10 +1,12 @@
 # Cordon
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-black)](./LICENSE) [![Tests](https://img.shields.io/badge/tests-120%2B%20passing-brightgreen)](#tests) [![Network](https://img.shields.io/badge/network-Stellar%20testnet-yellow)](#real-testnet-proof) [![Runtime](https://img.shields.io/badge/runtime-TypeScript%20%2B%20Node%2024%2B-1f2937)](#how-to-run)
+[![License: MIT](https://img.shields.io/badge/license-MIT-black)](./LICENSE) [![Tests](https://img.shields.io/badge/tests-88%20passing-brightgreen)](#tests) [![Network](https://img.shields.io/badge/network-Stellar%20testnet-yellow)](#real-testnet-proof) [![Runtime](https://img.shields.io/badge/runtime-TypeScript%20%2B%20Node%2024%2B-1f2937)](#how-to-run)
 
-### Sequence-fenced spending mandates for autonomous agents on Stellar.
+### Give agents spending authority — without giving them signing authority.
 
-**An agent receives signed transaction envelopes. Never a key. One `BumpSequence` transaction kills every unspent authorization on-chain.**
+Cordon lets an owner issue a bounded set of pre-signed Stellar payment capabilities to an autonomous agent. The agent can execute only the transactions it receives. The owner can invalidate the remaining authorization window through Stellar's native `BumpSequence` operation, while an independent verifier checks the settled payments against the original mandate.
+
+The security boundary is enforced by Stellar's transaction rules — sequence numbers, time bounds, and signatures — not by trusting Cordon's server to behave correctly.
 
 > **Hard invariant:** An agent can spend only through a finite set of pre-signed Stellar transaction envelopes from a dedicated channel account; authority is enforced by Stellar consensus (sequence numbers + time bounds + signatures), never by a server, a gateway flag, or an LLM. Every claim of compliance is independently checkable from the public ledger plus a canonical receipt.
 
@@ -23,17 +25,19 @@ There is a third option that works with **existing Stellar accounts, no smart-co
 
 Stellar assigns every account a monotonically increasing sequence number. If an owner pre-signs a finite window of capped payments `S+1 … S+N` from a dedicated **channel account**, then submits a single `BumpSequence(bumpTo = S+N)` operation, **every unspent envelope becomes permanently invalid on-chain** (`tx_bad_seq`). Add `timeBounds.maxTime` to each envelope and expiry is also enforced by consensus. No server flag decides whether an agent is still authorized — the ledger does.
 
-### Cordon vs. smart-account approaches
+### Cordon vs. smart-account approaches (e.g. OpenZeppelin Agent Wallet)
 
-| Smart-account approach (e.g. OpenZeppelin Agent Wallet) | Cordon |
+OpenZeppelin's Agent Wallet gives an agent a **restricted signing identity inside a programmable smart account** — policies enforce spending limits during authorization via `__check_auth`. Cordon takes a different approach: it gives an agent **pre-authorized transaction envelopes without giving it any signing identity**. The agent cannot sign anything; it can only submit envelopes the owner already signed.
+
+| OpenZeppelin Agent Wallet | Cordon |
 | --- | --- |
-| Deploy/use a programmable Soroban contract account | Works with existing classic Stellar accounts |
-| Agent signs within installed policies | Agent receives already-signed XDR envelopes |
-| Policy executes during `__check_auth` | Stellar sequence rules + time bounds enforce the window |
-| Flexible, stateful policy rules | Fixed, bounded set of pre-authorized payments |
-| Requires smart-account infrastructure | No contract deployment; instant revocation in 1 tx |
+| Agent holds a restricted signing identity inside a smart account | Agent holds no keys; receives pre-signed XDR envelopes |
+| Policies execute during `__check_auth` on the smart account | Stellar sequence rules + time bounds enforce the window on-chain |
+| Flexible, stateful policy rules (per-period limits, token scopes) | Fixed, bounded set of pre-authorized payments |
+| Requires deploying a Soroban smart account per user | Works with existing classic Stellar accounts; no contract deployment |
+| Revocation requires smart-account state changes | One `BumpSequence` tx invalidates all unspent envelopes instantly |
 
-Cordon trades policy flexibility for a **much narrower, auditable authorization capability**: exactly N signed payments, each with a fixed destination and amount, expiring on-chain, revocable atomically across an entire mandate tree.
+Cordon trades policy flexibility for a **demonstrable authorization capability**: exactly N signed payments, each with a fixed destination and amount, expiring on-chain, revocable atomically across an entire mandate tree — with zero agent-held signing material.
 
 ---
 
@@ -44,9 +48,11 @@ Cordon trades policy flexibility for a **much narrower, auditable authorization 
 1. **Issue** — the owner creates a dedicated channel account C and pre-signs N payment envelopes: `tx.source = C`, `seq = S+i`, `timeBounds.maxTime = expiry`, `MemoHash(commitment_i)`, `Operation.payment({ source: payer, destination, amount })`, signed by both C and the payer. The owner signs a canonical `Mandate` with an Ed25519 owner key.
 2. **Capability** — the agent receives ONLY `{ mandate, envelopes, mode }`. **Zero private keys.** It can submit an envelope as-is; it cannot change recipient, amount, asset, expiry, or mint new authority (any mutation invalidates the signatures).
 3. **Execute** — a deterministic policy engine checks 11 ordered conditions and releases one exact signed XDR envelope to the Horizon adapter. A canonical receipt is produced and signed by an independent auditor key.
-4. **Attack** — the live Security Lab runs 13 adversarial attacks against the real policy engine, receipts, verifier and ledger — no simulated answers.
+4. **Attack** — the live Security Lab runs 13 named adversarial attacks against the real policy engine, receipts, verifier and ledger — 12 executed and blocked, 1 honestly skipped (on-chain replay verified separately as `tx_bad_seq`) — no simulated answers.
 5. **Revoke** — one transaction containing `BumpSequence` operations for the parent channel **and all child channels** fences the entire mandate tree atomically. Settlement of already-confirmed payments is immutable; unspent envelopes die instantly.
-6. **Reconcile & verify** — every slot is classified `SETTLED | FENCED | EXPIRED | PENDING | ANOMALY` from Horizon. `npm run verify -- <receipt.json>` reconstructs the commitment hash and independently checks the ledger payment, memo, sequence, time bounds, mandate signature and receipt signature. **There is no ambiguous "unknown payment outcome" state.**
+6. **Reconcile & verify** — every slot is classified `SETTLED | FENCED | EXPIRED | PENDING | ANOMALY` from Horizon. `npm run verify -- <receipt.json> --mandate <mandate.json> --auditor-key <hex> --owner-key <hex>` independently checks: (1) the receipt signature is valid against the pinned auditor signing identity; (2) the receipt commitment hash matches the transaction's MemoHash; (3) the transaction actually settled on Stellar (`successful: true`); (4) the payment's asset, destination and amount satisfy the original mandate commitment; and (5) revocation state is confirmed on-chain via the channel sequence number. A `MemoHash` commits to a 32-byte hash — it does not by itself prove payment compliance; the full verification chain above is required.
+
+The receipt is signed by Cordon's auditor key (disclosed testnet public key in `PROOF_INDEX.md` / `proof.json`). This is a service-side attestation, not an owner-signed proof — owners who need non-repudiation should add their own countersignature.
 
 ---
 
@@ -59,7 +65,9 @@ npm run proof                                # live Stellar testnet issue → pa
 npm run verify -- evidence/testnet/parent-receipt.json
 ```
 
-Live app: **Deploy via `npm start` → `http://127.0.0.1:8787`** · Demo video: [`demo/cordon-demo-narrated.mp4`](./demo/cordon-demo-narrated.mp4) · Judge guide: [`JUDGES.md`](./JUDGES.md) · Reproduction: [`REPRODUCE.md`](./REPRODUCE.md)
+Run locally: `npm start` → `http://127.0.0.1:8787` (Stellar testnet via Horizon, no secrets required). For a persistent judging URL, deploy the Node.js server to Vercel — see `vercel.json` and the deployment notes in `REPRODUCE.md`. Testnet only; testnet XLM has no monetary value.
+
+Demo videos (genuine footage from a single live testnet session): [`demo/cordon-demo-technical.mp4`](./demo/cordon-demo-technical.mp4) (Zyrelyx walkthrough) and [`demo/cordon-demo-stellar.mp4`](./demo/cordon-demo-stellar.mp4) (Stellar-focused cut). Judge guide: [`JUDGES.md`](./JUDGES.md) · Reproduction: [`REPRODUCE.md`](./REPRODUCE.md) · Live proof index: [`PROOF_INDEX.md`](./PROOF_INDEX.md).
 
 ---
 
@@ -77,7 +85,7 @@ Live app: **Deploy via `npm start` → `http://127.0.0.1:8787`** · Demo video: 
                      │ signed envelopes only (NO KEYS)
                      ▼
    ┌─────────────────────────────────────┐
-   │  AI Planner (Ollama qwen3:4b)       │  ← OUTSIDE the security boundary
+   │  AI Planner (Ollama llama3.2:latest)  │  ← OUTSIDE the security boundary
    │  Zod-validated structured output    │    proposes which slot / resource
    └──────────────────┬──────────────────┘
                       ▼
@@ -97,6 +105,14 @@ Live app: **Deploy via `npm start` → `http://127.0.0.1:8787`** · Demo video: 
 
 **Dedicated channel account.** The owner's ordinary wallet never supplies the mandate's sequence numbers, so unrelated activity cannot collide with or invalidate a mandate. Multiple mandates get independent channels; a parent and its attenuated children can be revoked in a single multi-operation `BumpSequence` transaction.
 
+**Sequence limitations (honest).** Stellar sequence numbers belong to transaction source accounts, and a source account can submit only one transaction per ledger. This creates three constraints:
+
+1. **Sequence ordering.** Transactions using one channel account must be submitted in strictly increasing sequence order. Concurrent submissions to the same channel will fail with `tx_bad_seq` — Cordon's policy engine serializes submissions and treats this as a `CONCURRENT_SUBMISSION` rejection.
+2. **All-or-nothing revocation.** `BumpSequence(bumpTo = S+N)` invalidates every outstanding authorization at or below sequence `S+N`, not just a selectively chosen payment. You cannot revoke slot 3 while keeping slot 2 alive on the same channel — once the window moves, all earlier unspent envelopes are dead.
+3. **Shared revocation window.** Cascade revocation across parent and child mandates works when they share the relevant sequence account and revocation window. A child mandate on a different channel is revoked independently.
+
+This is the trade-off behind Cordon's simplicity: bounded, auditable authorization in exchange for a fixed, sequence-ordered payment window. If you need flexible, stateful policy rules (per-period limits, token scopes, arbitrary conditions), use a Soroban smart account such as OpenZeppelin's Agent Wallet instead.
+
 **Where the security lives.** In Stellar consensus: Ed25519 signatures over immutable transaction fields, monotonic single-use sequence numbers, `BumpSequence` fencing, and `timeBounds.maxTime` expiry. Cordon's server is a convenience layer, not a trust anchor.
 
 ---
@@ -105,16 +121,20 @@ Live app: **Deploy via `npm start` → `http://127.0.0.1:8787`** · Demo video: 
 
 _Populated by `npm run proof` against `https://horizon-testnet.stellar.org` — see [`evidence/testnet/proof.json`](./evidence/testnet/proof.json)._
 
+Generated `2026-12-29T10:59:49.951Z`, artifact SHA-256 `9196858e41ef8767ff6e9fe9ab0492ec251b5059a5fca9bcd814f7196a1869f3` (see [`PROOF_INDEX.md`](./PROOF_INDEX.md) for every hash and identity):
+
 | Step | Verification |
 | --- | --- |
-| Parent mandate issued | channel `G…`, policy hash `…`, N slots |
-| Authorized settlement #1 | tx hash `…`, ledger `…`, `successful: true` |
-| Authorized settlement #2 | tx hash `…`, ledger `…`, `successful: true` |
-| Atomic cascade revocation (`BumpSequence`) | tx hash `…`, ledger `…` |
-| Unspent envelope replay after revoke | `tx_bad_seq` from Horizon |
+| Parent mandate issued | channel `GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6`, policy hash `4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb`, 3 slots |
+| Authorized settlement #1 | `fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40`, ledger `6503667`, `successful: true` |
+| Authorized settlement #2 | `7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d`, ledger `6503668`, `successful: true` |
+| Atomic cascade revocation (`BumpSequence`) | `c81ff2ce55137e34b700d0c5e8de98394c64300480212fb327f60f4c56c6bda4`, ledger `6503670` |
+| Unspent envelope replay after revoke | `770234940f8d1ba82a7bef04a2fa25f34c9dfd7dc54ef33b6abbb5902581edab` → `tx_bad_seq` from Horizon |
 | Receipts independently verified | 2/2 against live ledger |
-| Adversarial attacks blocked | 13/13 |
-| Reconciliation | 2 SETTLED, 1 FENCED |
+| Adversarial attacks blocked | 12 executed, 12 blocked; 1 honestly skipped (on-chain replay verified separately as `tx_bad_seq`) |
+| Reconciliation | Parent: 2 SETTLED, 1 FENCED; child: 1 SETTLED (`8bef11df303a2c6cca8d25625dcc9d1800e464676065440b8dfe55487f866448`, ledger `6503669`) |
+
+Separate live autonomous-agent E2E (`evidence/live/e2e-report.json`, `2026-12-29T11:04:26.867Z`): `llama3.2:latest` native tool calls selected offer/slot, host settled `f41f6ba388062dcd60b8f9b06a6c6f85f69d61b2fe4a1b6ec7b5a74e67b75712` (ledger `6503716`), 17 verification checks passed, live CoinGecko XLM/USD `0.109142` delivered with digest `5aab22100de936b5a24f93b5b272969db01676d7e5efb77c8be4ebb47f61806b`, revocation `a954a34d35fb911f6a12e9be453502783b0457e1bbca58da396352596dce1837` (ledger `6503718`).
 
 ---
 
@@ -135,7 +155,7 @@ const capability = toAgentCapability(bundle); // signed XDR envelopes only, NO K
 
 // Agent side (keyless):
 const decision = evaluateRequest({
-  capability, slot: 1, now: Date.now(), channelSequence: await ledger.loadAccountSequence(capability.mandate.channel),
+  capability, slot: 1, nowSeconds: Math.floor(Date.now() / 1000), channelSequence: await ledger.loadAccountSequence(capability.mandate.channel),
 });
 if (decision.ok) {
   const { hash, ledger: ledgerSeq } = await ledger.submitEnvelope(decision.envelopeXdr);
@@ -183,9 +203,9 @@ Optional environment variables (no secrets required):
 | `PORT` | `8787` | HTTP port |
 | `CORDON_HORIZON` | `https://horizon-testnet.stellar.org` | Horizon endpoint |
 | `CORDON_MODE` | `stellar-testnet` | `stellar-testnet` or `fixture` (labelled in every response) |
-| `CORDON_AUDITOR_SECRET` | disclosed demo hex seed | Ed25519 receipt auditor seed |
+| `CORDON_AUDITOR_SECRET` | ephemeral if unset | Ed25519 receipt auditor seed (set explicitly for reproducible proof runs) |
 | `CORDON_DATA_DIR` | `./data` | Local mandate/receipt store |
-| `OLLAMA_URL` / `OLLAMA_MODEL` | `http://127.0.0.1:11434` / `qwen3:4b` | Optional real LLM planner |
+| `OLLAMA_URL` / `OLLAMA_MODEL` | `http://127.0.0.1:11434` / `llama3.2:latest` | Optional local LLM planner (never a spending authority) |
 
 To run offline with zero network: `CORDON_MODE=fixture npm start`.
 
@@ -204,15 +224,16 @@ npm run proof       # Live Stellar testnet end-to-end proof, writes evidence/tes
 | Capability | Status |
 | --- | --- |
 | Sequence-fenced pre-signed mandates on Stellar testnet | **Real.** Signed XDR envelopes from a dedicated channel account; settled tx hashes on Horizon. |
-| On-chain `BumpSequence` revocation + atomic cascade | **Real.** One transaction fences parent + child channels; replay returns `tx_bad_seq`. |
+| On-chain `BumpSequence` revocation + atomic cascade | **Real.** One transaction fences parent + child channels on the same channel; replay returns `tx_bad_seq`. |
 | On-chain `timeBounds.maxTime` expiry | **Real.** Enforced by Stellar consensus, not by a server flag. |
 | 11-step deterministic policy engine | **Real.** Pure code, ordered first-failure, stable error codes, never mints authority. |
-| Canonical signed receipts + independent verifier | **Real.** Reconstructs commitment & receipt hashes; checks live Horizon tx facts and both signatures. |
+| Canonical signed receipts + independent verifier | **Real.** Verifier checks receipt signature, MemoHash match, actual settlement, payment details vs mandate, and on-chain revocation state. Receipt is signed by Cordon's auditor key — a service-side attestation, not an owner-signed proof. |
 | Definitive reconciliation (`SETTLED/FENCED/EXPIRED/PENDING/ANOMALY`) | **Real.** Enumerates every slot in the sequence window from Horizon. |
-| Real Ollama `qwen3:4b` planner (structured JSON) | **Real.** Planner is outside the security boundary; invalid output becomes `refuse`, never repaired authority. |
-| Security Lab (13 live attacks) | **Real.** Executes against the actual engine, receipts, verifier and ledger. |
-| Owner / channel key custody | **Simplified.** Disclosed testnet-only demo keys or browser/server-generated ephemeral keys; no HSM, passkey or multisig owner policy. |
-| Paid API / x402 resource delivery | **Simplified.** `resource` digest is recorded in the canonical receipt; the demo does not call a third-party metered API. |
+| Sequence limitation disclosure | **Honest.** Sequence ordering, all-or-nothing revocation, and shared revocation window constraints are documented above. |
+| Real Ollama `llama3.2:latest` planner (native tool calls) | **Real.** Planner is outside the security boundary; invalid output or unavailability becomes `AGENT_PROVIDER_UNAVAILABLE`, never a purchase. |
+| Security Lab (13 named attacks; 12 executed/12 blocked, 1 honestly skipped) | **Real.** Executes against the actual engine, receipts, verifier and ledger; on-chain replay verified separately as `tx_bad_seq`. |
+| Owner / channel key custody | **Simplified.** Testnet-only ephemeral or explicitly-set distinct keys; no HSM, passkey or multisig owner policy. |
+| Live provider delivery (CoinGecko XLM/USD snapshot) | **Real.** Provider independently verifies settlement on Horizon, then signs a delivery receipt over the delivered payload digest; E2E covers agent → settlement → delivery → verification. |
 | Mainnet deployment | **Not built.** Testnet only; testnet XLM has no monetary value. |
 
 Full threat model: [`THREAT_MODEL.md`](./THREAT_MODEL.md).
