@@ -6,6 +6,8 @@ Cordon
 ## One-Liner
 Give agents spending authority — without giving them signing authority. Sequence-fenced spending mandates for autonomous agents on Stellar.
 
+Cordon combines sequence-fenced pre-authorization, keyless agent execution, on-chain revocation and independent payment reconciliation in one implementation.
+
 ## The Problem
 Autonomous agents that pay for APIs on Stellar (x402, MPP, or direct payments) need spending authority. Today that means either:
 1. Handing the agent a classic account's secret key — **unlimited, permanent authority** over the entire balance, with revocation requiring key rotation; or

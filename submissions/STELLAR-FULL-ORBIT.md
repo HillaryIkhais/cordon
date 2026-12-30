@@ -11,6 +11,8 @@ Cordon gives autonomous agents bounded, revocable spending authority on Stellar 
 
 **Architectural distinction:** OpenZeppelin's Agent Wallet gives an agent a restricted signing identity inside a programmable smart account. Cordon gives an agent pre-authorized transaction envelopes without giving it any signing identity — the agent cannot sign anything; it can only submit envelopes the owner already signed.
 
+Cordon combines sequence-fenced pre-authorization, keyless agent execution, on-chain revocation and independent payment reconciliation in one implementation.
+
 ## How It Works (Closed Loop)
 **ISSUE → EXECUTE → REVOKE → RECONCILE & VERIFY**
 
