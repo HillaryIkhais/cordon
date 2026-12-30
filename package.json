@@ -8,6 +8,7 @@
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
     "build": "vite build",
+    "build:vercel": "esbuild src/server.ts --bundle --platform=node --format=esm --packages=external --outfile=api/server.bundle.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "verify": "tsx src/cli.ts verify",

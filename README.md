@@ -67,7 +67,7 @@ npm run verify -- evidence/testnet/parent-receipt-1.json \
   --auditor-key <64-hex-auditor-seed> --owner-key <64-hex-owner-seed>
 ```
 
-Run locally: `npm start` → `http://127.0.0.1:8787` (Stellar testnet via Horizon, no secrets required). For a persistent judging URL, deploy the Node.js server to Vercel — see `vercel.json` and the deployment notes in `REPRODUCE.md`. Testnet only; testnet XLM has no monetary value.
+Run locally: `npm start` → `http://127.0.0.1:8787` (Stellar testnet via Horizon, no secrets required). Public judging deployment: `https://cordon-nine.vercel.app` (live UI + Horizon proof; local Ollama is required for live agent execution, otherwise the app fails closed with `AGENT_PROVIDER_UNAVAILABLE` rather than simulating AI). See `vercel.json` and `REPRODUCE.md`. Testnet only; testnet XLM has no monetary value.
 
 Demo videos (genuine footage from a single live testnet session): [`demo/cordon-demo-technical.mp4`](./demo/cordon-demo-technical.mp4) (Zyrelyx walkthrough) and [`demo/cordon-demo-stellar.mp4`](./demo/cordon-demo-stellar.mp4) (Stellar-focused cut). Judge guide: [`JUDGES.md`](./JUDGES.md) · Reproduction: [`REPRODUCE.md`](./REPRODUCE.md) · Live proof index: [`PROOF_INDEX.md`](./PROOF_INDEX.md).
 
