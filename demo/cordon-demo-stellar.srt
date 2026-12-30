@@ -1,41 +1,119 @@
 1
-00:00:00,350 --> 00:00:08,614
-Agents need spending authority on Stellar. A wallet key gives them permanent,
-unbounded authority. Cordon replaces the key with pre-signed envelopes.
+00:00:00,350 --> 00:00:02,693
+Agents need spending authority on Stellar.
 
 2
-00:00:09,014 --> 00:00:20,403
-The owner issues a mandate on a dedicated channel account. Each slot is a signed
-Stellar transaction: fixed destination, fixed amount, expiry, and a 32-byte
-commitment hash in MemoHash.
+00:00:02,693 --> 00:00:05,817
+A wallet key gives them permanent, unbounded authority.
 
 3
-00:00:20,803 --> 00:00:28,985
-Every envelope targets the next sequence of the channel source. One BumpSequence
-fences every unused slot at once — all or nothing, on-chain.
+00:00:05,817 --> 00:00:08,550
+Cordon replaces the key with pre-signed envelopes.
 
 4
-00:00:29,385 --> 00:00:55,446
-Here's a real testnet payment from this exact session. The agent holds no private
-key. The host submits the exact signed envelope after deterministic policy
-approval, and Horizon confirms it on the ledger. The provider verifies that
-settlement independently before releasing a live market snapshot with a signed
-delivery receipt. You can check the transaction hash yourself — channel source,
-sequence number, MemoHash, destination, amount, and time bounds.
+00:00:08,950 --> 00:00:12,536
+The owner issues a mandate on a dedicated channel account.
 
 5
-00:00:56,065 --> 00:01:10,339
-Open the hash on Stellar Expert. Channel source, exact sequence, MemoHash
-commitment, payment operation, asset, destination, amount, time bounds.
-Verification checks that real ledger transaction against the signed mandate.
+00:00:12,536 --> 00:00:15,047
+Each slot is a signed Stellar transaction
 
 6
-00:01:10,739 --> 00:01:23,494
-Now BumpSequence. Unspent envelopes are fenced on-chain; settled payments stay
-settled. Replaying an unused envelope gives you Horizon's exact tx_bad_seq error —
-the network enforces it, not a server flag.
+00:00:15,047 --> 00:00:17,916
+fixed destination, fixed amount, expiry, and a 32-byte
 
 7
-00:01:23,894 --> 00:01:31,158
-Receipt checked against Horizon and the disclosed auditor key. Keyless, fenced,
-verifiable — Cordon. Testnet only.
+00:00:17,916 --> 00:00:19,350
+commitment hash in MemoHash.
+
+8
+00:00:19,750 --> 00:00:23,054
+Every envelope targets the next sequence of the channel source.
+
+9
+00:00:23,054 --> 00:00:26,028
+One BumpSequence fences every unused slot at once —
+
+10
+00:00:26,028 --> 00:00:27,350
+all or nothing, on-chain.
+
+11
+00:00:27,750 --> 00:00:30,926
+Here's a real testnet payment from this exact session.
+
+12
+00:00:30,926 --> 00:00:33,044
+The agent holds no private key.
+
+13
+00:00:33,044 --> 00:00:35,868
+The host submits the exact signed envelope after
+
+14
+00:00:35,868 --> 00:00:38,338
+deterministic policy approval, and Horizon confirms it
+
+15
+00:00:38,338 --> 00:00:39,397
+on the ledger.
+
+16
+00:00:39,397 --> 00:00:41,515
+The provider verifies that settlement independently
+
+17
+00:00:41,515 --> 00:00:45,397
+before releasing a live market snapshot with a signed delivery receipt.
+
+18
+00:00:45,397 --> 00:00:48,574
+You can check the transaction hash yourself — channel
+
+19
+00:00:48,574 --> 00:00:50,691
+source, sequence number, MemoHash, destination, amount,
+
+20
+00:00:50,691 --> 00:00:51,750
+and time bounds.
+
+21
+00:00:54,430 --> 00:00:57,285
+Open the hash on Stellar Expert.
+
+22
+00:00:57,285 --> 00:01:00,140
+Channel source, exact sequence, MemoHash commitment,
+
+23
+00:01:00,140 --> 00:01:03,471
+payment operation, asset, destination, amount, time bounds.
+
+24
+00:01:03,471 --> 00:01:06,802
+Verification checks that real ledger transaction against
+
+25
+00:01:06,802 --> 00:01:08,230
+the signed mandate.
+
+26
+00:01:08,630 --> 00:01:13,213
+Now BumpSequence. Unspent envelopes are fenced on-chain; settled payments stay settled.
+
+27
+00:01:13,213 --> 00:01:16,547
+Replaying an unused envelope gives you Horizon's exact
+
+28
+00:01:16,547 --> 00:01:21,130
+tx_bad_seq error — the network enforces it, not a server flag.
+
+29
+00:01:21,530 --> 00:01:25,580
+Receipt checked against Horizon and the disclosed auditor key.
+
+30
+00:01:25,580 --> 00:01:28,730
+Keyless, fenced, verifiable — Cordon. Testnet only.

@@ -5,9 +5,14 @@ Both videos are cut from ONE coherent live Stellar testnet recording session
 hash, and ledger). Testnet XLM has no monetary value. All transaction hashes in
 the footage are real Horizon submissions from that session.
 
-Voice: macOS `Samantha` (en_US), `-r 185`, normalised to approximately -16 LUFS
-with true peak near -1.5 dBTP. Burned-in SRT captions are generated from the
-measured duration of each spoken segment, so captions match the audio.
+Voice: Microsoft Edge neural `en-US-AvaNeural` (`edge_tts`, `+20%` rate) — a
+conversational, expressive voice, normalised to approximately -16 LUFS with
+true peak near -1.5 dBTP. No classic system synthesizer fallback: if the neural
+voice is unreachable, regeneration fails loudly.
+
+Burned-in captions are kinetic neo-brutalist lower-thirds (beat sticker, phrase
+card, word-by-word highlighter, hazard tape, progress rail) rendered from the
+measured audio of each beat; `demo/*.srt` contains matching phrase-level cues.
 Regenerate with `python3 demo/generate-voiceover.py`, then `python3 demo/build-video.py`.
 
 ## Primary — `demo/cordon-demo-technical.mp4` (Zyrelyx, full walkthrough)
@@ -40,7 +45,7 @@ Regenerate with `python3 demo/generate-voiceover.py`, then `python3 demo/build-v
 "Time to pull the plug. One BumpSequence transaction advances the fence on-chain. Every unspent envelope dies instantly; the settled payment stays settled. That's a Stellar rule, not a Cordon promise."
 
 ### Beat 10 — INDEPENDENT VERIFICATION AND CLOSING
-"Receipt verified against Horizon. Keyless agents, bounded spend: github.com/HillaryIkhais/cordon. Testnet only."
+"Verified on the ledger. Keyless agents, bounded spend: github.com/HillaryIkhais/cordon. Testnet only."
 
 ## Secondary — `demo/cordon-demo-stellar.mp4` (Stellar-focused cut, ~91s)
 

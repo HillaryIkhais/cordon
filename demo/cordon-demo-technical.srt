@@ -1,61 +1,187 @@
 1
-00:00:00,350 --> 00:00:07,797
-Your agent needs to pay for an API. Hand it a wallet key, and it can drain
-everything. You can't take one spending decision back.
+00:00:00,350 --> 00:00:02,590
+Your agent needs to pay for an API.
 
 2
-00:00:08,697 --> 00:00:16,616
-Cordon's fix: pre-signed envelopes. Fixed destination, amount, and expiry. The
-agent gets envelopes — never the key.
+00:00:02,590 --> 00:00:05,390
+Hand it a wallet key, and it can drain everything.
 
 3
-00:00:17,516 --> 00:00:29,921
-Owner issues a testnet mandate: one amount, three slots, one recipient. Each slot
-is pre-signed at the next channel sequence, with a commitment hash in MemoHash.
-Testnet XLM has no monetary value.
+00:00:05,390 --> 00:00:07,350
+You can't take one spending decision back.
 
 4
-00:00:30,821 --> 00:00:39,182
-The model proposes from outside the boundary. Deterministic policy checks it;
-Stellar enforces the sequence fence. No server flag can widen it.
+00:00:08,250 --> 00:00:10,015
+Cordon's fix pre-signed envelopes.
 
 5
-00:00:40,082 --> 00:00:59,380
-First up: proposal only, no spending. The agent gets a real goal and makes real
-tool calls — it discovers the offer, inspects permitted slots, and chooses an
-offer and a slot. And here's the key part: the host fills in every destination,
-amount, and asset from the signed mandate and the provider quote. The model can't
-invent a payment.
+00:00:10,015 --> 00:00:12,221
+Fixed destination, amount, and expiry.
 
 6
-00:01:00,882 --> 00:01:25,944
-Now we let it execute. Watch the policy approve the exact signed envelope, and
-Horizon confirm a real testnet payment on the ledger. The provider checks that
-transaction on Horizon, then releases a live CoinGecko XLM/USD market snapshot —
-with a provider-signed delivery receipt and a disclosed Cordon service auditor
-attestation. No fake API response, no simulated payment. This is a real ledger,
-and the hash is right there.
+00:00:12,221 --> 00:00:15,750
+The agent gets envelopes — never the key.
 
 7
-00:01:27,562 --> 00:01:42,196
-Let's open the hash on Stellar Expert. Channel source, exact sequence number,
-MemoHash commitment, payment operation, ledger — all public. Verification checks
-that real transaction against the signed mandate, not just what the receipt
-claims.
+00:00:16,650 --> 00:00:18,509
+Owner issues a testnet mandate
 
 8
-00:01:43,096 --> 00:01:53,957
-Now the fun part: thirteen attacks. Twelve are executed and blocked; one replay is
-honestly skipped and proven separately by Horizon's tx_bad_seq. Nothing widened
-reaches the ledger.
+00:00:18,509 --> 00:00:20,741
+one amount, three slots, one recipient.
 
 9
-00:01:54,857 --> 00:02:06,271
-Time to pull the plug. One BumpSequence transaction advances the fence on-chain.
-Every unspent envelope dies instantly; the settled payment stays settled. That's a
-Stellar rule, not a Cordon promise.
+00:00:20,741 --> 00:00:24,088
+Each slot is pre-signed at the next channel sequence,
 
 10
-00:02:07,171 --> 00:02:14,168
-Receipt verified against Horizon. Keyless agents, bounded spend:
-github.com/HillaryIkhais/cordon. Testnet only.
+00:00:24,088 --> 00:00:26,319
+with a commitment hash in MemoHash.
+
+11
+00:00:26,319 --> 00:00:28,550
+Testnet XLM has no monetary value.
+
+12
+00:00:29,450 --> 00:00:32,218
+The model proposes from outside the boundary.
+
+13
+00:00:32,218 --> 00:00:35,777
+Deterministic policy checks it; Stellar enforces the sequence fence.
+
+14
+00:00:35,777 --> 00:00:38,150
+No server flag can widen it.
+
+15
+00:00:39,050 --> 00:00:40,910
+First up proposal only, no spending.
+
+16
+00:00:40,910 --> 00:00:43,700
+The agent gets a real goal and makes real
+
+17
+00:00:43,700 --> 00:00:46,490
+tool calls — it discovers the offer, inspects permitted
+
+18
+00:00:46,490 --> 00:00:48,970
+slots, and chooses an offer and a slot.
+
+19
+00:00:48,970 --> 00:00:50,520
+And here's the key part
+
+20
+00:00:50,520 --> 00:00:53,310
+the host fills in every destination, amount, and asset
+
+21
+00:00:53,310 --> 00:00:55,790
+from the signed mandate and the provider quote.
+
+22
+00:00:55,790 --> 00:00:57,650
+The model can't invent a payment.
+
+23
+00:00:59,850 --> 00:01:01,589
+Now we let it execute.
+
+24
+00:01:01,589 --> 00:01:04,720
+Watch the policy approve the exact signed envelope, and
+
+25
+00:01:04,720 --> 00:01:07,850
+Horizon confirm a real testnet payment on the ledger.
+
+26
+00:01:07,850 --> 00:01:10,633
+The provider checks that transaction on Horizon, then
+
+27
+00:01:10,633 --> 00:01:13,763
+releases a live CoinGecko XLM/USD market snapshot — with
+
+28
+00:01:13,763 --> 00:01:16,198
+a provider-signed delivery receipt and a disclosed
+
+29
+00:01:16,198 --> 00:01:17,589
+Cordon service auditor attestation.
+
+30
+00:01:17,589 --> 00:01:20,024
+No fake API response, no simulated payment.
+
+31
+00:01:20,024 --> 00:01:23,850
+This is a real ledger, and the hash is right there.
+
+32
+00:01:26,530 --> 00:01:29,250
+Let's open the hash on Stellar Expert.
+
+33
+00:01:29,250 --> 00:01:31,581
+Channel source, exact sequence number, MemoHash
+
+34
+00:01:31,581 --> 00:01:34,301
+commitment, payment operation, ledger — all public.
+
+35
+00:01:34,301 --> 00:01:37,021
+Verification checks that real transaction against the
+
+36
+00:01:37,021 --> 00:01:40,130
+signed mandate, not just what the receipt claims.
+
+37
+00:01:41,030 --> 00:01:43,652
+Now the fun part thirteen attacks.
+
+38
+00:01:43,652 --> 00:01:47,586
+Twelve are executed and blocked; one replay is honestly
+
+39
+00:01:47,586 --> 00:01:50,645
+skipped and proven separately by Horizon's tx_bad_seq.
+
+40
+00:01:50,645 --> 00:01:52,830
+Nothing widened reaches the ledger.
+
+41
+00:01:53,730 --> 00:01:55,580
+Time to pull the plug.
+
+42
+00:01:55,580 --> 00:01:58,170
+One BumpSequence transaction advances the fence on-chain.
+
+43
+00:01:58,170 --> 00:02:00,760
+Every unspent envelope dies instantly; the settled
+
+44
+00:02:00,760 --> 00:02:01,870
+payment stays settled.
+
+45
+00:02:01,870 --> 00:02:04,830
+That's a Stellar rule, not a Cordon promise.
+
+46
+00:02:05,730 --> 00:02:08,603
+Verified on the ledger.
+
+47
+00:02:08,603 --> 00:02:13,630
+Keyless agents, bounded spend github.com/HillaryIkhais/cordon. Testnet only.
