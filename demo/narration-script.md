@@ -10,10 +10,12 @@ conversational, expressive voice, normalised to approximately -16 LUFS with
 true peak near -1.5 dBTP. No classic system synthesizer fallback: if the neural
 voice is unreachable, regeneration fails loudly.
 
-Burned-in captions are kinetic neo-brutalist lower-thirds (beat sticker, phrase
-card, word-by-word highlighter, hazard tape, progress rail) rendered from the
-measured audio of each beat; `demo/*.srt` contains matching phrase-level cues.
-Regenerate with `python3 demo/generate-voiceover.py`, then `python3 demo/build-video.py`.
+Burned-in captions are Swiss editorial poster typography (four semantic layout
+templates — statement, indexed, split-verb, stamped-alert — with staggered word
+reveals, ghost numerals, hairline rules and a sweeping progress rule), rendered
+from the measured audio of each beat. `demo/*.srt` contains matching phrase-level
+cues. Regenerate with `python3 demo/generate-voiceover.py`, then
+`python3 demo/build-video.py`.
 
 ## Primary — `demo/cordon-demo-technical.mp4` (Zyrelyx, full walkthrough)
 

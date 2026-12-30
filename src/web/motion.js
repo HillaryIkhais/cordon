@@ -106,7 +106,7 @@ function startMotionStage() {
     const settled = easeOut(phase(s, 3.3, 4.1));
     if (parts.env1) {
       const rect = parts.env1.querySelector('rect');
-      if (rect) rect.setAttribute('fill', settled > 0.5 ? '#ffe93b' : '#f4f1e7');
+      if (rect) rect.setAttribute('fill', settled > 0.5 ? '#5c7aff' : '#f4f1e7');
       const label = parts.env1.querySelector('text:nth-of-type(3)');
       if (label) label.textContent = settled > 0.5 ? 'SETTLED · HORIZON ✓' : 'OWNER + PAYER SIGNATURE';
     }
@@ -143,7 +143,7 @@ function startMotionStage() {
     // Stage foot step highlight
     const step = s < 1.9 ? 0 : s < 3.3 ? 1 : s < 5.0 ? 2 : s < 8.9 ? 3 : 0;
     footSteps.forEach((el, i) => {
-      el.style.color = i === step ? '#ffe93b' : '#8b928e';
+      el.style.color = i === step ? '#5c7aff' : '#8b928e';
       el.style.textDecoration = i === step ? 'underline' : 'none';
       el.style.textUnderlineOffset = '4px';
     });

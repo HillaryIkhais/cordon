@@ -5,10 +5,13 @@ Reads demo/recording/manifest.json produced by demo/record-final.mjs and builds:
   - demo/cordon-demo-technical.mp4  (full Zyrelyx walkthrough)
   - demo/cordon-demo-stellar.mp4    (Stellar-focused cut from the same session)
 
-Captions are not plain subtitles: a neo-brutalist lower-third rendered per frame
-with beat-index stickers, phrase-by-phrase stencil cards, a sweeping highlighter
-over the active word, hard offset shadows, hazard tape and a live progress rail.
-Both cuts share the same recorded testnet session; no static slides or fake footage.
+Captions are Swiss editorial poster typography rendered per frame: four
+semantic layout templates (statement, indexed, split-verb, stamped-alert),
+staggered kinetic word reveals, oversized ghost numerals, hairline rules and a
+sweeping progress rule — no subtitle boxes or word-highlighter stickers. Ink
+and warm paper dominate; one ultramarine accent carries motion, with vermilion
+reserved for attack/revoke beats. Both cuts share the same recorded testnet
+session; no static slides or fake footage.
 """
 import json
 import math
@@ -29,18 +32,37 @@ if not Path(FFPROBE).exists():
     FFPROBE = 'ffprobe'
 
 W, H, FPS = 1920, 1080, 30
-STRIP_W, STRIP_H, STRIP_Y = 1920, 260, 820
+STRIP_W, STRIP_H, STRIP_Y = 1920, 204, 876
 VIDEO_BITRATE = '14M'
 AUDIO_BITRATE = '192k'
 
-INK = (11, 11, 12, 255)
-BONE = (244, 241, 231, 255)
-SUN = (255, 233, 59, 255)
-VOLT = (76, 107, 255, 255)
-HOT = (255, 91, 31, 255)
-PULSE = (255, 47, 135, 255)
-MUTED = (139, 146, 142, 255)
-ACCENTS = [HOT, VOLT, SUN, PULSE, SUN, VOLT, PULSE, HOT, SUN, VOLT]
+INK = (17, 18, 20, 255)
+INK_3 = (42, 46, 53, 255)
+PAPER = (242, 237, 225, 255)
+PAPER_3 = (205, 197, 178, 255)
+ULTRA = (36, 71, 255, 255)
+ULTRA_INK = (92, 122, 255, 255)
+VERM = (176, 43, 22, 255)
+VERM_INK = (255, 106, 77, 255)
+DANGER_BEATS = {'p08', 'p09', 's06'}
+
+LAYOUTS = {
+    'p01': 'statement', 'p02': 'indexed', 'p03': 'indexed', 'p04': 'indexed',
+    'p05': 'split', 'p06': 'split', 'p07': 'indexed', 'p08': 'stamp',
+    'p09': 'stamp', 'p10': 'statement',
+    's01': 'statement', 's02': 'indexed', 's03': 'indexed', 's04': 'split',
+    's05': 'indexed', 's06': 'stamp', 's07': 'indexed',
+}
+SPLIT_VERBS = {'p05': 'PROPOSE', 'p06': 'SETTLE', 's04': 'SETTLE'}
+STAMP_WORDS = {'p08': 'BLOCKED', 'p09': 'REVOKED', 's06': 'REVOKED'}
+
+
+def beat_accent(bid):
+    return VERM if bid in DANGER_BEATS else ULTRA
+
+
+def beat_accent_ink(bid):
+    return VERM_INK if bid in DANGER_BEATS else ULTRA_INK
 
 BEAT_TAGS = {
     'p01': '01 / THE THREAT · AI AGENT SECURITY',
@@ -62,8 +84,12 @@ BEAT_TAGS = {
     's07': 'S7 / VERIFY · RECEIPT + AUDITOR ATTESTATION',
 }
 
-DISPLAY = ImageFont.truetype(str(FONTS / 'ArchivoBlack.ttf'), 56)
-BODY = ImageFont.truetype(str(FONTS / 'DMSans-Bold.ttf'), 36)
+DISPLAY = ImageFont.truetype(str(FONTS / 'ArchivoBlack.ttf'), 62)
+VERB_FONT = ImageFont.truetype(str(FONTS / 'ArchivoBlack.ttf'), 66)
+STAMP_FONT = ImageFont.truetype(str(FONTS / 'ArchivoBlack.ttf'), 28)
+GHOST = ImageFont.truetype(str(FONTS / 'ArchivoBlack.ttf'), 156)
+BODY = ImageFont.truetype(str(FONTS / 'DMSans-Bold.ttf'), 46)
+BODY_SMALL = ImageFont.truetype(str(FONTS / 'DMSans-Bold.ttf'), 42)
 MONO = ImageFont.truetype(str(FONTS / 'IBMPlexMono-SemiBold.ttf'), 15)
 MONO_SM = ImageFont.truetype(str(FONTS / 'IBMPlexMono-SemiBold.ttf'), 12)
 
@@ -148,86 +174,134 @@ def text_width(draw, text, font):
     return box[2] - box[0]
 
 
-def draw_hazard(draw, x0, y0, x1, y1, color_a=HOT, color_b=INK, step=18):
-    draw.rectangle((x0, y0, x1, y1), fill=color_b)
-    for x in range(x0 - (y1 - y0), x1, step * 2):
-        # Diagonal stripes clipped to the strip bounds.
-        pts = [(x, y1), (x + (y1 - y0), y0), (x + (y1 - y0) + step, y0), (x + step, y1)]
-        clipped = [(min(max(px, x0), x1), min(max(py, y0), y1)) for px, py in pts]
-        draw.polygon(clipped, fill=color_a)
+def ease_out(x):
+    x = min(1.0, max(0.0, x))
+    return 1 - (1 - x) ** 3
+
+
+def wrap_words(draw, words, font, max_width, space=16):
+    """Return lines of (word, width, global_index) wrapped to max_width."""
+    lines, cur, x, idx = [], [], 0, 0
+    for word in words:
+        w = text_width(draw, word, font)
+        if cur and x + space + w > max_width:
+            lines.append(cur)
+            cur, x = [], 0
+        if cur:
+            x += space
+        cur.append((word, w, idx))
+        x += w
+        idx += 1
+    if cur:
+        lines.append(cur)
+    return lines, idx
+
+
+def draw_kinetic_words(draw, lines, words, total, x0, y0, font, line_h,
+                       t, start, end, accent, space=16):
+    """Staggered typographic reveal: words slide in and the active word takes accent color."""
+    progress = min(1.0, max(0.0, (t - start) / max(0.001, end - start)))
+    active = min(total - 1, int(progress * total))
+    span = (end - start) * 0.55
+    for li, line in enumerate(lines):
+        x = x0
+        for word, w, wi in line:
+            wstart = start + span * wi / max(1, total)
+            a = ease_out((t - wstart) / 0.14)
+            if a <= 0:
+                x += w + space
+                continue
+            dx = int(20 * (1 - a))
+            color = accent if wi == active else PAPER
+            alpha = int(255 * a)
+            draw.text((x + dx, y0 + li * line_h), word, font=font, fill=color[:3] + (alpha,))
+            x += w + space
 
 
 def render_frame(t, schedule, total_dur):
-    """Render one RGBA caption strip frame at absolute cut time t."""
-    img = Image.new('RGBA', (STRIP_W, STRIP_H), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(img)
-
-    # Persistent top progress rail (only during active narration windows).
-    for bid, b, beat_start, phrases in schedule:
-        if not phrases:
-            continue
-        rail_start, rail_end = phrases[0][2], phrases[-1][3]
-        if rail_start <= t <= rail_end:
-            accent = ACCENTS[int(bid[1:]) - 1] if bid.startswith('p') else ACCENTS[(int(bid[1:]) - 1) % len(ACCENTS)]
-            frac = min(1.0, max(0.0, (t - rail_start) / max(0.001, rail_end - rail_start)))
-            draw.rectangle((60, 10, 1860, 18), fill=INK)
-            draw.rectangle((60, 10, 60 + int(1800 * frac), 18), fill=accent)
-            # Phase tag right.
-            tag = 'TESTNET · LIVE'
-            tw = text_width(draw, tag, MONO_SM)
-            draw.rectangle((1860 - tw - 20, 0, 1860, 26), fill=INK)
-            draw.text((1860 - tw - 10, 6), tag, font=MONO_SM, fill=SUN)
-            break
-
-    # Active phrase card.
+    """Render one Swiss editorial caption band frame at absolute cut time t."""
+    active = None
     for bid, b, beat_start, phrases in schedule:
         for idx, (phrase, _count, start, end) in enumerate(phrases):
-            if not (start <= t < end):
-                continue
-            accent = ACCENTS[(int(bid[1:]) - 1) % len(ACCENTS)]
-            age = t - start
-            pop = max(0.0, 1.0 - age / 0.16)
-            dy = int(18 * pop * pop)
-            words = phrase.split()
-            active = min(len(words) - 1, int((t - start) / max(0.001, end - start) * len(words)))
+            if start <= t < end:
+                active = (bid, b, idx, len(phrases), phrase, start, end)
+                break
+        if active:
+            break
+    if not active:
+        return Image.new('RGBA', (STRIP_W, STRIP_H), (0, 0, 0, 0))
 
-            # Beat numeral sticker with hard ink shadow.
-            num = f"{int(bid[1:]):02d}"
-            draw.rectangle((68, 46 + dy, 168, 152 + dy), fill=INK)
-            draw.rectangle((60, 38 + dy, 160, 144 + dy), fill=accent, outline=INK, width=4)
-            nw = text_width(draw, num, DISPLAY)
-            draw.text((110 - nw // 2, 48 + dy), num, font=DISPLAY, fill=INK)
-            bw = text_width(draw, 'BEAT', MONO_SM)
-            draw.text((110 - bw // 2, 118 + dy), 'BEAT', font=MONO_SM, fill=INK)
+    bid, _b, idx, n_phrases, phrase, start, end = active
+    accent = beat_accent_ink(bid)
+    rule_color = beat_accent(bid)
+    layout = LAYOUTS.get(bid, 'indexed')
+    progress = min(1.0, max(0.0, (t - start) / max(0.001, end - start)))
 
-            # Compute word positions and width.
-            word_boxes, x = [], 182
-            for wi, word in enumerate(words):
-                ww = text_width(draw, word, BODY)
-                word_boxes.append((x, ww, wi == active))
-                x += ww + 14
-            text_end = x - 14
-            card_x0, card_y0 = 180, 38 + dy
-            card_x1 = min(1860, max(560, text_end + 36))
-            card_y1 = 144 + dy
-            # Hard offset shadow + bone card + accent spine.
-            draw.rectangle((card_x0 + 8, card_y0 + 8, card_x1 + 8, card_y1 + 8), fill=accent)
-            draw.rectangle((card_x0, card_y0, card_x1, card_y1), fill=BONE, outline=INK, width=4)
-            draw.rectangle((card_x0 + 4, card_y0 + 4, card_x0 + 16, card_y1 - 4), fill=HOT)
-            for wx, ww, is_active in word_boxes:
-                if is_active:
-                    draw.rectangle((wx - 6, card_y0 + 20, wx + ww + 6, card_y1 - 18), fill=accent)
-                    draw.line((wx - 6, card_y1 - 18, wx + ww + 6, card_y1 - 18), fill=INK, width=3)
-                draw.text((wx, card_y0 + 24), word, font=BODY, fill=INK)
+    img = Image.new('RGBA', (STRIP_W, STRIP_H), INK)
+    draw = ImageDraw.Draw(img)
+    # Fine print-shop dot texture in the band.
+    for y in range(12, STRIP_H - 8, 16):
+        for x in range(12, STRIP_W - 8, 16):
+            draw.point((x, y), fill=INK_3)
 
-            # Bottom tag pill + hazard tape.
-            tag = BEAT_TAGS.get(bid, f"{int(bid[1:]):02d} / LIVE PROOF")
-            tw = text_width(draw, tag, MONO)
-            draw.rectangle((180, 164 + dy, 180 + tw + 28, 194 + dy), fill=INK)
-            draw.text((194, 171 + dy), tag, font=MONO, fill=SUN)
-            draw_hazard(draw, 1600, 164 + dy, 1860, 194 + dy, HOT, INK, 16)
-            return img
+    # Poster header: beat tag, hairline rule, right metadata gutter.
+    draw.rectangle((0, 0, STRIP_W, 3), fill=rule_color)
+    draw.rectangle((56, 20, 66, 30), fill=accent)
+    draw.text((78, 16), BEAT_TAGS.get(bid, f"{int(bid[1:]):02d} / LIVE PROOF"),
+              font=MONO_SM, fill=PAPER_3)
+    draw.rectangle((56, 42, 1720, 43), fill=INK_3)
+    draw.rectangle((1756, 0, 1757, STRIP_H), fill=INK_3)
+    num = f"{int(bid[1:]):02d}"
+    nw = text_width(draw, num, DISPLAY)
+    draw.text((1790, 24), num, font=DISPLAY, fill=PAPER_3)
+    draw.text((1790, 104), 'CORDON', font=MONO, fill=accent)
+    draw.text((1790, 126), 'TESTNET', font=MONO_SM, fill=PAPER_3)
+    draw.rectangle((1790, 156, 1810, 162), fill=rule_color)
 
+    words = phrase.split()
+    if layout == 'statement':
+        draw.rectangle((56, 62, 64, 180), fill=rule_color)
+        lines, total = wrap_words(draw, words, DISPLAY, 1620, space=22)
+        y0 = 62 if len(lines) > 1 else 92
+        draw_kinetic_words(draw, lines, words, total, 92, y0, DISPLAY, 72,
+                           t, start, end, accent, space=22)
+    elif layout == 'indexed':
+        gw = text_width(draw, num, GHOST)
+        draw.text((56, 30), num, font=GHOST, fill=INK_3)
+        draw.rectangle((216, 60, 280, 63), fill=rule_color)
+        lines, total = wrap_words(draw, words, BODY, 1480)
+        y0 = 76 if len(lines) > 1 else 100
+        draw_kinetic_words(draw, lines, words, total, 216, y0, BODY, 58,
+                           t, start, end, accent)
+    elif layout == 'split':
+        verb = SPLIT_VERBS.get(bid, 'EXECUTE')
+        draw.text((56, 86), verb, font=VERB_FONT, fill=accent)
+        draw.rectangle((548, 58, 549, 180), fill=INK_3)
+        lines, total = wrap_words(draw, words, BODY_SMALL, 1120)
+        y0 = 74 if len(lines) > 1 else 100
+        draw_kinetic_words(draw, lines, words, total, 588, y0, BODY_SMALL, 54,
+                           t, start, end, accent)
+    elif layout == 'stamp':
+        stamp = STAMP_WORDS.get(bid, 'BLOCKED')
+        stamp_layer = Image.new('RGBA', (320, 100), (0, 0, 0, 0))
+        sd = ImageDraw.Draw(stamp_layer)
+        sw = text_width(sd, stamp, STAMP_FONT)
+        sd.rectangle((8, 12, sw + 36, 78), outline=accent, width=3)
+        sd.text((22, 24), stamp, font=STAMP_FONT, fill=accent)
+        rotated = stamp_layer.rotate(6, resample=Image.BICUBIC, expand=False)
+        img.alpha_composite(rotated, (56, 68))
+        draw = ImageDraw.Draw(img)
+        lines, total = wrap_words(draw, words, BODY_SMALL, 1300)
+        y0 = 74 if len(lines) > 1 else 100
+        draw_kinetic_words(draw, lines, words, total, 410, y0, BODY_SMALL, 54,
+                           t, start, end, accent)
+    else:
+        lines, total = wrap_words(draw, words, BODY, 1620)
+        draw_kinetic_words(draw, lines, words, total, 56, 92, BODY, 58,
+                           t, start, end, accent)
+
+    # Sweeping progress rule across the bottom edge.
+    draw.rectangle((0, STRIP_H - 4, int(STRIP_W * progress), STRIP_H), fill=rule_color)
     return img
 
 
