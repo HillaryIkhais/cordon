@@ -15,3 +15,6 @@ demo/recording/*
 !demo/recording/manifest.json
 !demo/recording/last-run.json
 .vercel
+
+# Final demo videos are built locally and uploaded directly to competition forms
+demo/*.mp4
