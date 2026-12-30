@@ -4,8 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Cordon gives autonomous agents a finite set of pre-authorised payments. Stellar enforces the boundary.">
+  <meta name="description" content="Cordon gives autonomous AI agents bounded spending authority without handing them a wallet key or signing identity.">
   <title>Cordon — Spend authority without handing over a key</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%230b0b0c'/%3E%3Crect x='4' y='4' width='24' height='24' fill='%23d7ff3f'/%3E%3Cpath d='M10 10h12v4H14v4h8v4H10z' fill='%230b0b0c'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -23,7 +24,7 @@
         </div>
         <div class="brand-name">
           <span class="wordmark">CORDON</span>
-          <span class="wordmark-sub">AUTHORITY FENCE / STELLAR</span>
+          <span class="wordmark-sub">AI AGENT SPENDING BOUNDARY</span>
         </div>
       </div>
       <div class="topbar-right">
@@ -55,7 +56,7 @@
       <div class="hero-copy">
         <p class="eyebrow">
           <span class="eyebrow-line" aria-hidden="true"></span>
-          <span>AUTONOMOUS PAYMENTS, BOUNDED BY CONSENSUS</span>
+          <span>AI AGENT SECURITY / BOUNDED SPEND AUTHORITY</span>
         </p>
         <h1 id="hero-headline" class="hero-title">
           <span class="kinetic-line"><span class="hero-title-line">SPEND</span></span>
@@ -63,14 +64,16 @@
           <span class="kinetic-line"><span class="hero-title-line hero-title-line-accent">WITHOUT A KEY.</span></span>
         </h1>
         <p class="hero-lead">
-          Cordon gives autonomous agents a finite set of pre-signed Stellar payment envelopes.
-          The agent never holds a signing identity. Sequence numbers, time bounds and
-          <code>BumpSequence</code> enforce the boundary on-chain.
+          Cordon gives autonomous AI agents a finite set of pre-authorized payment envelopes.
+          The model never holds a wallet key or signing identity — it can only submit what the
+          owner already signed. A deterministic policy gate and ledger-enforced sequence limits
+          make every spending decision bounded and revocable.
         </p>
         <div class="hero-facts" aria-label="Product facts">
           <div class="fact"><span class="fact-icon" aria-hidden="true">Ø</span><span class="fact-label">NO AGENT PRIVATE KEYS</span></div>
+          <div class="fact"><span class="fact-icon" aria-hidden="true">11</span><span class="fact-label">DETERMINISTIC POLICY GATE</span></div>
           <div class="fact"><span class="fact-icon" aria-hidden="true">S+N</span><span class="fact-label">SEQUENCE-FENCED</span></div>
-          <div class="fact"><span class="fact-icon" aria-hidden="true">⚡</span><span class="fact-label">ON-CHAIN REVOCATION</span></div>
+          <div class="fact"><span class="fact-icon" aria-hidden="true">⚡</span><span class="fact-label">INSTANT REVOCATION</span></div>
         </div>
       </div>
 
@@ -542,8 +545,8 @@
 
     <footer class="footer" role="contentinfo">
       <div class="footer-left">
-        <p class="footer-brand"><span class="footer-wordmark">CORDON</span> <span class="footer-sep">/</span> <span class="footer-tag">AUTONOMOUS PAYMENT SECURITY ON STELLAR</span></p>
-        <p class="footer-note">The agent receives signed envelopes, never private keys. Authority is enforced by Stellar consensus: sequence numbers, time bounds, and BumpSequence revocation. Not a server flag. Not an LLM.</p>
+        <p class="footer-brand"><span class="footer-wordmark">CORDON</span> <span class="footer-sep">/</span> <span class="footer-tag">AI AGENT SPENDING AUTHORITY BOUNDARY</span></p>
+        <p class="footer-note">The model receives signed envelopes, never private keys. A deterministic policy gate plus ledger-enforced sequence limits, time bounds, and revocation bound every spend. Not a server flag. Not an LLM.</p>
       </div>
       <div class="footer-right">
         <p class="footer-meta"><span class="footer-label">Network</span> <span id="footerNetwork">Stellar Testnet</span></p>

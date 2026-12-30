@@ -37,10 +37,14 @@ duration = float(subprocess.check_output([
 marks = {'START': 0.0, 'END': duration}
 for item in run['timeline']:
     name = item['name']
-    for key in ('settled tx=', 'lab:', 'revoke:', 'verify:'):
-        if name.startswith(key):
-            marks[key.rstrip(':')] = float(item['t'])
-            break
+    if name.startswith('settled tx='):
+        marks['settled'] = float(item['t'])
+    elif name.startswith('lab:'):
+        marks['labDone'] = float(item['t'])
+    elif name.startswith('revoke:'):
+        marks['revokeDone'] = float(item['t'])
+    elif name.startswith('verify:'):
+        marks['verifyDone'] = float(item['t'])
     else:
         marks[name] = float(item['t'])
 

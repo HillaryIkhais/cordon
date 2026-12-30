@@ -1,7 +1,7 @@
 # Agent instructions — Cordon
 
 ## Invariant (do not break)
-An agent receives only signed Stellar transaction envelopes from a finite, sequence-fenced mandate. Authority is enforced by Stellar consensus (signatures, sequence numbers, time bounds, `BumpSequence`), never by a server flag or an LLM. Every compliance claim is independently checkable from the public ledger plus a canonical receipt.
+An AI agent receives only signed transaction envelopes from a finite, sequence-fenced mandate — never a wallet key or signing identity. Authority is enforced by deterministic policy plus ledger consensus (signatures, sequence numbers, time bounds, `BumpSequence`), never by a server flag or an LLM. Every compliance claim is independently checkable from the public ledger plus a canonical receipt.
 
 ## Rules
 - Never add private keys to `AgentCapability` or any API response served to the agent/browser.

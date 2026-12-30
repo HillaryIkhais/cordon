@@ -1,58 +1,57 @@
 # Cordon
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-black)](./LICENSE) [![Tests](https://img.shields.io/badge/tests-93%20unit%20%2B%208%20E2E-brightgreen)](#tests) [![Network](https://img.shields.io/badge/network-Stellar%20testnet-yellow)](#real-testnet-proof) [![Runtime](https://img.shields.io/badge/runtime-TypeScript%20%2B%20Node%2024%2B-1f2937)](#how-to-run)
+[![License: MIT](https://img.shields.io/badge/license-MIT-black)](./LICENSE) [![Tests](https://img.shields.io/badge/tests-93%20unit%20%2B%208%20E2E-brightgreen)](#tests) [![Security](https://img.shields.io/badge/AI%20agent%20spending%20authority-1f2937)](#the-problem) [![Runtime](https://img.shields.io/badge/runtime-TypeScript%20%2B%20Node%2024%2B-1f2937)](#how-to-run)
 
 ### Give agents spending authority — without giving them signing authority.
 
-Cordon lets an owner issue a bounded set of pre-signed Stellar payment capabilities to an autonomous agent. The agent can execute only the transactions it receives. The owner can invalidate the remaining authorization window through Stellar's native `BumpSequence` operation, while an independent verifier checks the settled payments against the original mandate.
+Autonomous agents now pay for APIs, data and compute. The usual shortcut — handing the agent a wallet key — turns a single prompt injection, poisoned tool result, or leaked credential into full-balance loss, with no way to revoke one spending decision.
 
-The security boundary is enforced by Stellar's transaction rules — sequence numbers, time bounds, and signatures — not by trusting Cordon's server to behave correctly.
+Cordon replaces that key with a **finite set of pre-authorized payment envelopes**. The owner signs the envelopes up front; the agent receives only `{ mandate, envelopes, mode }` and **zero private keys**. A deterministic policy engine gates every execution, an independent verifier checks every receipt, and one revocation transaction invalidates all unspent authority. The model proposes; it never signs, never widens a budget, and is never a trust anchor.
 
-> **Hard invariant:** An agent can spend only through a finite set of pre-signed Stellar transaction envelopes from a dedicated channel account; authority is enforced by Stellar consensus (sequence numbers + time bounds + signatures), never by a server, a gateway flag, or an LLM. Every claim of compliance is independently checkable from the public ledger plus a canonical receipt.
+Cordon combines sequence-fenced pre-authorization, keyless agent execution, on-chain revocation and independent payment reconciliation in one implementation.
+
+> **Hard invariant:** An agent can spend only through a finite set of pre-signed transaction envelopes from a dedicated channel account; authority is enforced by ledger consensus (sequence numbers + time bounds + signatures), never by a server, a gateway flag, or an LLM. Every claim of compliance is independently checkable from the public ledger plus a canonical receipt.
 
 [![Cordon: sequence-fenced mandates](/docs/banner.svg)](#the-problem)
 
 ---
 
-## The problem
+## The problem: agent credentials are a blast-radius problem
 
-Autonomous agents that pay for APIs on Stellar (x402, MPP, or direct payments) need spending authority. Today that means either:
+An AI agent that pays for metered resources needs spend authority. Today there are two familiar answers, and both miss the middle ground:
 
-1. Handing the agent a classic account's secret key — **unlimited, permanent authority** over the entire balance, with revocation requiring key rotation; or
-2. Deploying and auditing a programmable Soroban smart account per user — powerful, but a significant infrastructure step (OpenZeppelin's [Agent Wallet](https://docs.openzeppelin.com/stellar-contracts/accounts/agent-wallet) does this well).
+1. **Give the agent a wallet key.** Simple, and catastrophic: unlimited, permanent authority over the whole balance. Revocation means rotating the key and re-funding; a prompt-injected agent can drain everything before a human notices.
+2. **Give the agent a restricted signing identity in a programmable smart account.** Powerful and stateful, but it requires deploying and auditing a contract per user, and the agent still holds a signing identity. OpenZeppelin's [Agent Wallet](https://docs.openzeppelin.com/stellar-contracts/accounts/agent-wallet) does this well on Stellar.
 
-There is a third option that works with **existing Stellar accounts, no smart-contract deployment, and no agent-held private key**: sequence-fenced mandates.
+There is a third option that needs **no smart-contract deployment and no agent-held private key**: bounded, pre-authorized transaction envelopes.
 
-Stellar assigns every account a monotonically increasing sequence number. If an owner pre-signs a finite window of capped payments `S+1 … S+N` from a dedicated **channel account**, then submits a single `BumpSequence(bumpTo = S+N)` operation, **every unspent envelope becomes permanently invalid on-chain** (`tx_bad_seq`). Add `timeBounds.maxTime` to each envelope and expiry is also enforced by consensus. No server flag decides whether an agent is still authorized — the ledger does.
+**OpenZeppelin gives an agent a restricted signing identity inside a programmable smart account. Cordon gives an agent pre-authorized transaction envelopes without giving it a signing identity.**
 
-### Cordon vs. smart-account approaches (e.g. OpenZeppelin Agent Wallet)
+The agent cannot sign anything; it can only submit envelopes the owner already signed. Any change to destination, amount, asset, expiry, or memo invalidates the signatures.
 
-OpenZeppelin's Agent Wallet gives an agent a **restricted signing identity inside a programmable smart account** — policies enforce spending limits during authorization via `__check_auth`. Cordon takes a different approach: it gives an agent **pre-authorized transaction envelopes without giving it any signing identity**. The agent cannot sign anything; it can only submit envelopes the owner already signed.
+| | OpenZeppelin Agent Wallet | Cordon |
+| --- | --- | --- |
+| Agent credential | Restricted signing identity inside a smart account | **No signing identity** — pre-signed envelopes only |
+| Where policy runs | `__check_auth` on the smart account | Deterministic off-ledger gate + ledger sequence rules and time bounds |
+| Policy style | Flexible, stateful rules (per-period limits, token scopes) | Fixed, bounded set of pre-authorized payments |
+| Setup | Deploy a Soroban smart account per user | Existing classic accounts; no contract deployment |
+| Revocation | Smart-account state change | One `BumpSequence` tx invalidates all unspent envelopes instantly |
 
-| OpenZeppelin Agent Wallet | Cordon |
-| --- | --- |
-| Agent holds a restricted signing identity inside a smart account | Agent holds no keys; receives pre-signed XDR envelopes |
-| Policies execute during `__check_auth` on the smart account | Stellar sequence rules + time bounds enforce the window on-chain |
-| Flexible, stateful policy rules (per-period limits, token scopes) | Fixed, bounded set of pre-authorized payments |
-| Requires deploying a Soroban smart account per user | Works with existing classic Stellar accounts; no contract deployment |
-| Revocation requires smart-account state changes | One `BumpSequence` tx invalidates all unspent envelopes instantly |
-
-Cordon trades policy flexibility for a **demonstrable authorization capability**: exactly N signed payments, each with a fixed destination and amount, expiring on-chain, revocable atomically across an entire mandate tree — with zero agent-held signing material.
+Cordon trades policy flexibility for a **demonstrable authorization capability**: exactly N signed payments, each with a fixed destination and amount, expiring on-chain, revocable atomically across an entire mandate tree — with zero agent-held signing material. If you need flexible, stateful policy rules, use a smart account such as OpenZeppelin's Agent Wallet instead.
 
 ---
 
 ## The closed loop
 
-**`ISSUE → EXECUTE → ATTACK → BumpSequence REVOKE → RECONCILE & VERIFY`**
+**`ISSUE → PROPOSE → POLICY GATE → EXECUTE → ATTACK → REVOKE → RECONCILE & VERIFY`**
 
 1. **Issue** — the owner creates a dedicated channel account C and pre-signs N payment envelopes: `tx.source = C`, `seq = S+i`, `timeBounds.maxTime = expiry`, `MemoHash(commitment_i)`, `Operation.payment({ source: payer, destination, amount })`, signed by both C and the payer. The owner signs a canonical `Mandate` with an Ed25519 owner key.
 2. **Capability** — the agent receives ONLY `{ mandate, envelopes, mode }`. **Zero private keys.** It can submit an envelope as-is; it cannot change recipient, amount, asset, expiry, or mint new authority (any mutation invalidates the signatures).
-3. **Execute** — a deterministic policy engine checks 11 ordered conditions and releases one exact signed XDR envelope to the Horizon adapter. A canonical receipt is produced and signed by an independent auditor key.
-4. **Attack** — the live Security Lab runs 13 named adversarial attacks against the real policy engine, receipts, verifier and ledger — 12 executed and blocked, 1 honestly skipped (on-chain replay verified separately as `tx_bad_seq`) — no simulated answers.
-5. **Revoke** — one transaction containing `BumpSequence` operations for the parent channel **and all child channels** fences the entire mandate tree atomically. Settlement of already-confirmed payments is immutable; unspent envelopes die instantly.
-6. **Reconcile & verify** — every slot is classified `SETTLED | FENCED | EXPIRED | PENDING | ANOMALY` from Horizon. `npm run verify -- <receipt.json> --mandate <mandate.json> --auditor-key <hex> --owner-key <hex>` independently checks: (1) the receipt signature is valid against the pinned auditor signing identity; (2) the receipt commitment hash matches the transaction's MemoHash; (3) the transaction actually settled on Stellar (`successful: true`); (4) the payment's asset, destination and amount satisfy the original mandate commitment; and (5) revocation state is confirmed on-chain via the channel sequence number. A `MemoHash` commits to a 32-byte hash — it does not by itself prove payment compliance; the full verification chain above is required.
-
-The receipt is signed by Cordon's auditor key (disclosed testnet public key in `PROOF_INDEX.md` / `proof.json`). This is a service-side attestation, not an owner-signed proof — owners who need non-repudiation should add their own countersignature.
+3. **Propose (AI, outside the boundary)** — a local Ollama model (`llama3.2:latest`, demo-only) may propose an offer and a slot through native two-phase tool calls. It chooses from disclosed offers; the host resolves every payment field from the signed mandate and the provider quote. No usable provider → `AGENT_PROVIDER_UNAVAILABLE`, never a simulated purchase.
+4. **Policy gate + execute** — an 11-step deterministic engine checks ordered conditions and releases one exact signed XDR envelope to the ledger adapter. It never constructs or signs a transaction. A canonical receipt is signed by a disclosed Cordon service auditor key.
+5. **Attack** — the live Security Lab runs 13 named adversarial attacks against the real policy engine, receipts, verifier and ledger — 12 executed and blocked, 1 honestly skipped (on-chain replay verified separately as `tx_bad_seq`) — no simulated answers.
+6. **Revoke** — one transaction containing `BumpSequence` operations for the parent channel **and all child channels** fences the entire mandate tree atomically. Settlement of already-confirmed payments is immutable; unspent envelopes die instantly.
+7. **Reconcile & verify** — every slot is classified `SETTLED | FENCED | EXPIRED | PENDING | ANOMALY` from Horizon. `npm run verify -- <receipt.json> --mandate <mandate.json> --auditor-key <hex> --owner-key <hex>` independently checks: (1) the receipt signature is valid against the pinned auditor signing identity; (2) the receipt commitment hash matches the transaction's MemoHash; (3) the transaction actually settled on Stellar (`successful: true`); (4) the payment's asset, destination and amount satisfy the original mandate commitment; and (5) revocation state is confirmed on-chain via the channel sequence number. `MemoHash commits to a 32-byte hash and does not independently prove payment obeyed the mandate`; the verifier checks receipt signature vs known signing identity, MemoHash match, actual settlement, asset/destination/amount vs mandate, and on-chain revocation state — the full verification chain above is required. The receipt signer is disclosed as Cordon's service auditor key (testnet public key in `PROOF_INDEX.md` / `proof.json`). This is a service-side attestation, not an owner-signed proof — owners who need non-repudiation should add their own countersignature.
 
 ---
 
@@ -61,7 +60,7 @@ The receipt is signed by Cordon's auditor key (disclosed testnet public key in `
 ```bash
 npm install
 npm test                                     # 93 deterministic unit tests (+ 8 browser E2E)
-npm run proof                                # live Stellar testnet issue → pay → revoke → reconcile
+npm run proof                                # live testnet issue → pay → revoke → reconcile
 npm run verify -- evidence/testnet/parent-receipt-1.json \
   --mandate evidence/testnet/parent-mandate.json \
   --auditor-key <64-hex-auditor-seed> --owner-key <64-hex-owner-seed>
@@ -76,46 +75,48 @@ Demo videos (genuine footage from a single live testnet session): [`demo/cordon-
 ## Architecture
 
 ```
-                 OWNER (holds channel + payer keys, owner signing seed)
-                   │  issueMandate() → N signed XDR envelopes
-                   ▼
-        ┌──────────────────────────┐         BumpSequence(bumpTo=S+N)
-        │  Channel account C       │◄─────── one tx fences parent + children
-        │  seq S+1 ... S+N         │
-        │  fee + sequence source   │
-        └────────────┬─────────────┘
-                     │ signed envelopes only (NO KEYS)
-                     ▼
-   ┌─────────────────────────────────────┐
-   │  AI Planner (Ollama llama3.2:latest)  │  ← OUTSIDE the security boundary
-   │  Zod-validated structured output    │    proposes which slot / resource
-   └──────────────────┬──────────────────┘
+                  OWNER (holds channel + payer keys, owner signing seed)
+                    │  issueMandate() → N signed XDR envelopes
+                    ▼
+         ┌──────────────────────────┐         BumpSequence(bumpTo=S+N)
+         │  Channel account C       │◄─────── one tx fences parent + children
+         │  seq S+1 ... S+N         │
+         │  fee + sequence source   │
+         └────────────┬─────────────┘
+                      │ signed envelopes only (NO KEYS)
                       ▼
-   ┌─────────────────────────────────────┐
-   │  Cordon Policy Engine (pure)        │  11 ordered checks, first failure wins
-   │  → releases exact pre-signed XDR    │  never constructs a new transaction
-   └──────────────────┬──────────────────┘
-                      ▼
-        Horizon (Stellar testnet)  ──►  canonical signed receipt
-                      │
-                      ▼
-   ┌─────────────────────────────────────┐
-   │  Independent Verifier + Reconciler  │  hashes + Horizon facts, no trust in
-   │  SETTLED / FENCED / EXPIRED / ...   │  the agent, gateway, or receipt prose
-   └─────────────────────────────────────┘
+    ┌─────────────────────────────────────┐
+    │  AI Planner (Ollama llama3.2:latest)  │  ← OUTSIDE the security boundary
+    │  Zod-validated structured output    │    proposes which slot / resource
+    └──────────────────┬──────────────────┘
+                       ▼
+    ┌─────────────────────────────────────┐
+    │  Cordon Policy Engine (pure)        │  11 ordered checks, first failure wins
+    │  → releases exact pre-signed XDR    │  never constructs a new transaction
+    └──────────────────┬──────────────────┘
+                       ▼
+         Horizon (Stellar testnet)  ──►  canonical signed receipt
+                       │
+                       ▼
+    ┌─────────────────────────────────────┐
+    │  Independent Verifier + Reconciler  │  hashes + Horizon facts, no trust in
+    │  SETTLED / FENCED / EXPIRED / ...   │  the agent, gateway, or receipt prose
+    └─────────────────────────────────────┘
 ```
 
 **Dedicated channel account.** The owner's ordinary wallet never supplies the mandate's sequence numbers, so unrelated activity cannot collide with or invalidate a mandate. Multiple mandates get independent channels; a parent and its attenuated children can be revoked in a single multi-operation `BumpSequence` transaction.
 
-**Sequence limitations (honest).** Stellar sequence numbers belong to transaction source accounts, and a source account can submit only one transaction per ledger. This creates three constraints:
+**Where the security lives.** In ledger consensus: Ed25519 signatures over immutable transaction fields, monotonic single-use sequence numbers, `BumpSequence` fencing, and `timeBounds.maxTime` expiry. The policy engine prevents bad proposals from reaching the ledger; the ledger guarantees the envelope cannot be altered or replayed. Cordon's server and the LLM are convenience layers, not trust anchors.
+
+### Ledger substrate and honest limitations
+
+Cordon's current implementation settles on Stellar testnet. `Sequence numbers belong to transaction source accounts; one source account submits one transaction per ledger; operations can have different source accounts` (in Cordon, `tx.source = channel`, `payment.source = payer`). This creates three constraints:
 
 1. **Sequence ordering.** Transactions using one channel account must be submitted in strictly increasing sequence order. Concurrent submissions to the same channel fail with `tx_bad_seq` — the server's per-channel lock serializes submissions and a sequence race is classified as `CHANNEL_FENCED`.
 2. **All-or-nothing revocation.** `BumpSequence(bumpTo = S+N)` invalidates every outstanding authorization at or below sequence `S+N`, not just a selectively chosen payment. You cannot revoke slot 3 while keeping slot 2 alive on the same channel — once the window moves, all earlier unspent envelopes are dead.
 3. **Shared revocation window.** Cascade revocation across parent and child mandates works when they share the relevant sequence account and revocation window. A child mandate on a different channel is revoked independently.
 
-This is the trade-off behind Cordon's simplicity: bounded, auditable authorization in exchange for a fixed, sequence-ordered payment window. If you need flexible, stateful policy rules (per-period limits, token scopes, arbitrary conditions), use a Soroban smart account such as OpenZeppelin's Agent Wallet instead.
-
-**Where the security lives.** In Stellar consensus: Ed25519 signatures over immutable transaction fields, monotonic single-use sequence numbers, `BumpSequence` fencing, and `timeBounds.maxTime` expiry. Cordon's server is a convenience layer, not a trust anchor.
+This is the trade-off behind Cordon's simplicity: bounded, auditable authorization in exchange for a fixed, sequence-ordered payment window.
 
 ---
 
@@ -197,7 +198,7 @@ npm install
 npm start                 # http://127.0.0.1:8787  (Stellar testnet via Horizon)
 ```
 
-Open `http://127.0.0.1:8787` → **Issue Mandate** → **Execute** → **Security Lab** → **Revoke** → **Verify**.
+Open `http://127.0.0.1:8787` → **Issue Mandate** → **Run autonomous agent** → **Security Lab** → **Revoke** → **Verify**.
 
 Optional environment variables (no secrets required):
 
@@ -217,7 +218,7 @@ To run offline with zero network: `CORDON_MODE=fixture npm start`.
 ```bash
 npm run typecheck
 npm test            # Vitest — protocol, issuance, policy, verifier, reconciliation, attacks, planner
-npm run proof       # Live Stellar testnet end-to-end proof, writes evidence/testnet/proof.json
+npm run proof       # Live testnet end-to-end proof, writes evidence/testnet/proof.json
 ```
 
 ---
@@ -228,7 +229,7 @@ npm run proof       # Live Stellar testnet end-to-end proof, writes evidence/tes
 | --- | --- |
 | Sequence-fenced pre-signed mandates on Stellar testnet | **Real.** Signed XDR envelopes from a dedicated channel account; settled tx hashes on Horizon. |
 | On-chain `BumpSequence` revocation + atomic cascade | **Real.** One transaction fences parent + child channels on the same channel; replay returns `tx_bad_seq`. |
-| On-chain `timeBounds.maxTime` expiry | **Real.** Enforced by Stellar consensus, not by a server flag. |
+| On-chain `timeBounds.maxTime` expiry | **Real.** Enforced by ledger consensus, not by a server flag. |
 | 11-step deterministic policy engine | **Real.** Pure code, ordered first-failure, stable error codes, never mints authority. |
 | Canonical signed receipts + independent verifier | **Real.** Verifier checks receipt signature, MemoHash match, actual settlement, payment details vs mandate, and on-chain revocation state. Receipt is signed by Cordon's auditor key — a service-side attestation, not an owner-signed proof. |
 | Definitive reconciliation (`SETTLED/FENCED/EXPIRED/PENDING/ANOMALY`) | **Real.** Enumerates every slot in the sequence window from Horizon. |

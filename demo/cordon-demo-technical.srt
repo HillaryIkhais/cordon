@@ -1,71 +1,61 @@
 1
-00:00:00,350 --> 00:00:13,210
-An AI agent needs to pay for something. The easy option is to hand it a wallet
-key. But that key can do far more than the task requires — and once it is out,
-there is no fine-grained way to take just one spending decision back.
+00:00:00,350 --> 00:00:07,797
+Your agent needs to pay for an API. Hand it a wallet key, and it can drain
+everything. You can't take one spending decision back.
 
 2
-00:00:14,110 --> 00:00:29,029
-Cordon takes a different approach. The owner signs a finite set of payment
-envelopes on a dedicated Stellar channel account. Each envelope is fixed to one
-destination, one amount and one expiry. The agent receives the envelopes, never
-the private key.
+00:00:08,697 --> 00:00:16,616
+Cordon's fix: pre-signed envelopes. Fixed destination, amount, and expiry. The
+agent gets envelopes — never the key.
 
 3
-00:00:29,929 --> 00:00:46,574
-Here the owner issues a live testnet mandate: a fixed payment amount, a finite
-sequence window and a fixed recipient. Every slot is a pre-signed transaction at
-the next channel sequence number, with a commitment hash bound into its MemoHash.
+00:00:17,516 --> 00:00:29,921
+Owner issues a testnet mandate: one amount, three slots, one recipient. Each slot
+is pre-signed at the next channel sequence, with a commitment hash in MemoHash.
 Testnet XLM has no monetary value.
 
 4
-00:00:47,474 --> 00:01:05,528
-The model proposes a purchase. It sits outside the security boundary. A
-deterministic policy engine checks that proposal against the signed mandate, and
-Stellar itself enforces the transaction authority. Sequence numbers belong to the
-channel source account, and no server flag can enlarge what the envelopes permit.
+00:00:30,821 --> 00:00:39,182
+The model proposes from outside the boundary. Deterministic policy checks it;
+Stellar enforces the sequence fence. No server flag can widen it.
 
 5
-00:01:06,428 --> 00:01:26,224
-First, the agent runs without spending authority to execute. It receives a real
-goal, discovers a provider offer, inspects its permitted slots and emits native
-tool calls. The model chooses an offer and a slot. The host resolves every payment
-field from the signed mandate and the provider quote — the model cannot invent a
-destination or an amount.
+00:00:40,082 --> 00:00:59,380
+First up: proposal only, no spending. The agent gets a real goal and makes real
+tool calls — it discovers the offer, inspects permitted slots, and chooses an
+offer and a slot. And here's the key part: the host fills in every destination,
+amount, and asset from the signed mandate and the provider quote. The model can't
+invent a payment.
 
 6
-00:01:27,228 --> 00:01:43,651
-Now the autonomous agent executes. The deterministic policy approves the exact
-envelope, and Stellar confirms the payment in a real ledger. The provider
-independently checks settlement, then releases a live CoinGecko XLM/USD market
-snapshot with a signed delivery receipt.
+00:01:00,882 --> 00:01:25,944
+Now we let it execute. Watch the policy approve the exact signed envelope, and
+Horizon confirm a real testnet payment on the ledger. The provider checks that
+transaction on Horizon, then releases a live CoinGecko XLM/USD market snapshot —
+with a provider-signed delivery receipt and a disclosed Cordon service auditor
+attestation. No fake API response, no simulated payment. This is a real ledger,
+and the hash is right there.
 
 7
-00:01:53,908 --> 00:02:10,635
-Anyone can open the transaction hash on Stellar Expert and confirm the channel
-source, the exact sequence number, the MemoHash commitment, the payment operation
-and the ledger. The receipt does not merely claim the hash; verification checks
-the real Horizon transaction against the signed mandate.
+00:01:27,562 --> 00:01:42,196
+Let's open the hash on Stellar Expert. Channel source, exact sequence number,
+MemoHash commitment, payment operation, ledger — all public. Verification checks
+that real transaction against the signed mandate, not just what the receipt
+claims.
 
 8
-00:02:11,535 --> 00:02:28,799
-Cordon's security lab runs thirteen named attacks. Twelve are executed and blocked
-with exact policy error codes; one on-chain replay is honestly skipped in the
-suite and proven separately by Horizon's tx-bad-seq response. No widened amount or
-substituted destination ever reaches the ledger.
+00:01:43,096 --> 00:01:53,957
+Now the fun part: thirteen attacks. Twelve are executed and blocked; one replay is
+honestly skipped and proven separately by Horizon's tx_bad_seq. Nothing widened
+reaches the ledger.
 
 9
-00:02:29,699 --> 00:02:45,661
-The owner now executes BumpSequence. The sequence fence advances on-chain, so
-every unspent envelope becomes permanently invalid, while the already-settled
-payment stays settled. Sequence ordering and the shared revocation window are
-Stellar rules, not Cordon promises.
+00:01:54,857 --> 00:02:06,271
+Time to pull the plug. One BumpSequence transaction advances the fence on-chain.
+Every unspent envelope dies instantly; the settled payment stays settled. That's a
+Stellar rule, not a Cordon promise.
 
 10
-00:02:46,561 --> 00:03:13,753
-Finally, Cordon reconciles the channel history and verifies the receipt: owner
-signature, Cordon service auditor signature, provider delivery signature,
-commitment hash, MemoHash, destination, amount and ledger settlement. The auditor
-key is a disclosed service-side attestation, not owner-signed. Cordon gives agents
-enough authority to pay, and no more. github.com/HillaryIkhais/cordon. Stellar
-testnet only — no monetary value.
+00:02:07,171 --> 00:02:14,168
+Receipt verified against Horizon. Keyless agents, bounded spend:
+github.com/HillaryIkhais/cordon. Testnet only.

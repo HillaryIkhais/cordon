@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Sequence-fenced spending mandates for autonomous Stellar agents",
+  "description": "Bounded, keyless spending authority for autonomous AI agents",
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
