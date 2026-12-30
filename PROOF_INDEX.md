@@ -4,50 +4,50 @@ All values below are generated from `evidence/testnet/proof.json` and
 `evidence/live/e2e-report.json`, never from hand-written claims.
 **Stellar testnet only — testnet XLM has no monetary value.**
 
-- Proof generated: `2026-12-29T10:59:49.951Z` (window expires `2026-12-29T11:09:49.951Z`)
+- Proof generated: `2026-12-30T00:53:10.069Z` (window expires `2026-12-30T01:03:10.069Z`)
 - Network: `stellar-testnet` via `https://horizon-testnet.stellar.org`
-- Proof artifact SHA-256: `9196858e41ef8767ff6e9fe9ab0492ec251b5059a5fca9bcd814f7196a1869f3`
+- Proof artifact SHA-256: `2ed5e6bc083676511683004cd5b8f2c39a05ed69979d6e35bb597fa702a3ec93`
 
 ## Signing identities (distinct, disposable testnet keys)
 
-- Owner mandate signer: `2e0de01e3b8d8297bcba3ed200512733723d15e7645c59d1c4533d20a2c33a3f`
-- Cordon service auditor (receipt attestation — NOT an external neutral authority): `fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3`
-- Resource provider delivery signer: `34b1d211edfbef6bcadfce0190e862704f475e809383c39cd098d6653eee1891`
+- Owner mandate signer: `2aaa14a27ceaa83a548214448ff9ff1e03554708fafe31cfa1c8a49672effced`
+- Cordon service auditor (receipt attestation — NOT an external neutral authority): `bdc8a8e5ca4f345391f8c9081de7881ffc2138ac19fef6991fd0cf363b9fcba8`
+- Resource provider delivery signer: `991d92506e1e0a86c5e8a3ac73d12f9d8c1624464693a4b0d84563ab11c478a1`
 
 ## Parent mandate
 
-- Mandate ID: `312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c`
-- Channel account: `GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6` (base sequence `27933028479139840`, `3` slots)
-- Declared payer (operation source): `GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT`
-- Fixed payee: `GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ`
-- Policy hash: `4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb`
+- Mandate ID: `64684a572f4000280d0862f788de10dfc15d7279d8d445c78834e65e46b3bd06`
+- Channel account: `GAKMIKJ5MY54LY5AD74HKWPCACTQIJ63VBW2EWE6MGWHL4VYHZZG6YRO` (base sequence `27975978152099840`, `3` slots)
+- Declared payer (operation source): `GB5JPTHJQUYWLIXM7OJMDLCAKB5HDPVB63DO5MJNEYKBGEP2P2WNO6BK`
+- Fixed payee: `GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ`
+- Policy hash: `c95d2c0a2dcebfcf1b5ed1cefb82be4408b7fddd0f1e71cb8e3eeb434d1cf6a0`
 
 ## Settled payments (parent)
 
-- Slot 1: [`fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40`](https://stellar.expert/explorer/testnet/tx/fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40) — ledger `6503667` — auditor-verified `True` — receipt `80babd7050edc42fd064e5fe2d46c9aa09353e2d6a5bdc722d1bbd99d7eb1679`
-- Slot 2: [`7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d`](https://stellar.expert/explorer/testnet/tx/7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d) — ledger `6503668` — auditor-verified `True` — receipt `61bf5a82ba4252327bb0e32ce21e94fdb91b477ad9afe70aa46f582664f48558`
-- Slot 3: `FENCED-BY-REVOCATION` — replay [`770234940f8d1ba82a7bef04a2fa25f34c9dfd7dc54ef33b6abbb5902581edab`](https://stellar.expert/explorer/testnet/tx/770234940f8d1ba82a7bef04a2fa25f34c9dfd7dc54ef33b6abbb5902581edab) — Horizon exact code `tx_bad_seq`
+- Slot 1: [`2503035d03ed38ca25c499fc71768bdf2aaa8781a8f9103593f407bcf6af151f`](https://stellar.expert/explorer/testnet/tx/2503035d03ed38ca25c499fc71768bdf2aaa8781a8f9103593f407bcf6af151f) — ledger `6513667` — auditor-verified `True` — receipt `fe61581adbf8637c0e1d225b77ab899a2e7e73cd4450d4ab6a187b05602168e0`
+- Slot 2: [`13db3e883b1a38b34d32c6045132a1972ea69ebfee30956322091db9f3443602`](https://stellar.expert/explorer/testnet/tx/13db3e883b1a38b34d32c6045132a1972ea69ebfee30956322091db9f3443602) — ledger `6513668` — auditor-verified `True` — receipt `ec295bdb2c8c7dc00231c9ee4cf5cd003b3455891429b946c34ca8ff22707342`
+- Slot 3: `FENCED-BY-REVOCATION` — replay [`7acc9eb1fc38c39127f8ae34922ae0aae00994bfcea9ccabc184c9ccdb2d5020`](https://stellar.expert/explorer/testnet/tx/7acc9eb1fc38c39127f8ae34922ae0aae00994bfcea9ccabc184c9ccdb2d5020) — Horizon exact code `tx_bad_seq`
 
 ## Delegated child mandate
 
-- Mandate ID: `313b9de8530d092937341c37ef1ab9f79a3efbad34d1fe48d319f229473316b8` (parent `312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c`)
-- Channel account: `GCVRZMUJ7WCE4RO2HTUXXHTJEY2GWMJ4EB4BRAK5BDBI6NBQRSOD3INL`
-- Child settlement: [`8bef11df303a2c6cca8d25625dcc9d1800e464676065440b8dfe55487f866448`](https://stellar.expert/explorer/testnet/tx/8bef11df303a2c6cca8d25625dcc9d1800e464676065440b8dfe55487f866448) — ledger `6503669` — auditor-verified `True`
+- Mandate ID: `5eef2738dd62c5d0236899f6200d327acc7bf4b3b854e9a72317ccc357c49fd2` (parent `64684a572f4000280d0862f788de10dfc15d7279d8d445c78834e65e46b3bd06`)
+- Channel account: `GCUR3DOXU7LB2ODNMGE5IMUGAIUAMJXFAX5VKAQNO4W35EWBS43LS2PI`
+- Child settlement: [`b182549ddc93fc1e52c49fc6de2e06bd05572370a74f3851a02b6c3545e9584e`](https://stellar.expert/explorer/testnet/tx/b182549ddc93fc1e52c49fc6de2e06bd05572370a74f3851a02b6c3545e9584e) — ledger `6513669` — auditor-verified `True`
 
 ## On-chain revocation and exact replay rejection
 
-- BumpSequence revocation: [`c81ff2ce55137e34b700d0c5e8de98394c64300480212fb327f60f4c56c6bda4`](https://stellar.expert/explorer/testnet/tx/c81ff2ce55137e34b700d0c5e8de98394c64300480212fb327f60f4c56c6bda4) — ledger `6503670`
-- Confirmed bump target: `27933028479139843`
-- Exact Horizon replay response: `tx_bad_seq` (EXECUTED_AND_BLOCKED) on [`770234940f8d1ba82a7bef04a2fa25f34c9dfd7dc54ef33b6abbb5902581edab`](https://stellar.expert/explorer/testnet/tx/770234940f8d1ba82a7bef04a2fa25f34c9dfd7dc54ef33b6abbb5902581edab)
+- BumpSequence revocation: [`53bcfb8a1f694a30f641f52ea79bbd84a01d89ddaef77293554c14e9d4a4557c`](https://stellar.expert/explorer/testnet/tx/53bcfb8a1f694a30f641f52ea79bbd84a01d89ddaef77293554c14e9d4a4557c) — ledger `6513670`
+- Confirmed bump target: `27975978152099843`
+- Exact Horizon replay response: `tx_bad_seq` (EXECUTED_AND_BLOCKED) on [`7acc9eb1fc38c39127f8ae34922ae0aae00994bfcea9ccabc184c9ccdb2d5020`](https://stellar.expert/explorer/testnet/tx/7acc9eb1fc38c39127f8ae34922ae0aae00994bfcea9ccabc184c9ccdb2d5020)
 
 ## Reconciliation after revocation
 
 - Parent slots: `{"SETTLED": 2, "FENCED": 1, "EXPIRED": 0, "PENDING": 0, "ANOMALY": 0}` (settled payments stay SETTLED; unspent slots FENCED)
 - Child slots: `{"SETTLED": 1, "FENCED": 0, "EXPIRED": 0, "PENDING": 0, "ANOMALY": 0}`
 
-  - Parent slot 1 seq `27933028479139841` → `SETTLED`: Settled in ledger 6503667 as fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40
-  - Parent slot 2 seq `27933028479139842` → `SETTLED`: Settled in ledger 6503668 as 7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d
-  - Parent slot 3 seq `27933028479139843` → `FENCED`: Confirmed BumpSequence c81ff2ce55137e34b700d0c5e8de98394c64300480212fb327f60f4c56c6bda4 target 27933028479139843 invalidated slot seq 27933028479139843
+  - Parent slot 1 seq `27975978152099841` → `SETTLED`: Settled in ledger 6513667 as 2503035d03ed38ca25c499fc71768bdf2aaa8781a8f9103593f407bcf6af151f
+  - Parent slot 2 seq `27975978152099842` → `SETTLED`: Settled in ledger 6513668 as 13db3e883b1a38b34d32c6045132a1972ea69ebfee30956322091db9f3443602
+  - Parent slot 3 seq `27975978152099843` → `FENCED`: Confirmed BumpSequence 53bcfb8a1f694a30f641f52ea79bbd84a01d89ddaef77293554c14e9d4a4557c target 27975978152099843 invalidated slot seq 27975978152099843
 
 ## Honest attack-suite accounting
 

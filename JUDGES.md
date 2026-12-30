@@ -6,5 +6,5 @@
 4. **Verify a receipt with pinned identities**: run
    `npm run verify -- evidence/testnet/parent-receipt-1.json --mandate evidence/testnet/parent-mandate.json --auditor-key <auditorPubKey> --owner-key <ownerPubKey>`
    (keys from `evidence/testnet/proof.json` / `PROOF_INDEX.md`). Tamper one digit in `amountStroops` or `receiptId` → fails with `RECEIPT_TAMPERED`. Omitting the keys fails closed with exit code 1 (no trust anchor assumed).
-5. **Use the live Security Lab** (`/lab`): attack suite against the real engine — 12 executed/12 blocked, 1 honestly skipped; every rejection is structured data from the code path, not a canned string.
+5. **Use the live Security Lab** (`#lab-heading` on `/`): attack suite against the real engine — 12 executed/12 blocked, 1 honestly skipped; every rejection is structured data from the code path, not a canned string.
 6. **Check the security boundary**: `toAgentCapability()` strips all secrets; `src/agents.ts` passes only `{ mandate, envelopes, mode }` to Ollama; `src/policy.ts` contains no key material and never builds a transaction.

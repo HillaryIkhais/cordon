@@ -1,5 +1,5 @@
 import { Keypair } from '@stellar/stellar-sdk';
-import { issueMandate, toAgentCapability, revokeTree } from '../src/mandate.ts';
+import { issueMandate, toAgentCapability, revokeTree, validateDelegation, verifyAncestorsAtExecution } from '../src/mandate.ts';
 import { evaluateRequest } from '../src/policy.ts';
 import { StellarTestnetAdapter } from '../src/ledger.ts';
 import { buildReceipt } from '../src/receipts.ts';
@@ -106,6 +106,19 @@ async function main() {
   );
   await fs.writeFile(path.join(outDir, 'child-mandate.json'), JSON.stringify(childBundle.mandate, null, 2));
 
+  // 3b prove delegation attenuation with the real validator, not just smaller numbers.
+  const delegationCheck = await validateDelegation(
+    childBundle.mandate,
+    [parentBundle.mandate],
+    [parentBundle, childBundle],
+    ledger,
+    { now: nowMs },
+  );
+  if (!delegationCheck.ok) {
+    throw new Error('delegation validation failed: ' + JSON.stringify(delegationCheck));
+  }
+  console.log('delegation attenuation validated:', delegationCheck);
+
   // 4 execute slot 1 (parent)
   const ctx1 = {
     capability: parentCap, slot: 1,
@@ -146,7 +159,15 @@ async function main() {
   if (!ver2.ok) throw new Error('receipt2 verify failed: ' + JSON.stringify(ver2.errors));
   await fs.writeFile(path.join(outDir, 'parent-receipt-2.json'), JSON.stringify(receipt2, null, 2));
 
-  // 6 execute child slot 1
+  // 6 execute child slot 1 (re-verify ancestor authority at execution time)
+  const ancestorCheck = await verifyAncestorsAtExecution(
+    childBundle.mandate,
+    [parentBundle, childBundle],
+    ledger,
+    [],
+    { now: nowMs },
+  );
+  if (!ancestorCheck.ok) throw new Error('ancestor check at execution failed: ' + JSON.stringify(ancestorCheck));
   const childCap = toAgentCapability(childBundle);
   const childDecision = evaluateRequest({
     capability: childCap, slot: 1,
@@ -241,6 +262,7 @@ async function main() {
       channel: childChannel.publicKey(),
       parentMandateId: parentBundle.mandate.mandateId,
       mandate: childBundle.mandate,
+      validation: delegationCheck,
     },
     settlements: [
       { slot: 1, txHash: res1.hash, ledger: res1.ledger, receipt: receipt1, verified: v1.ok },

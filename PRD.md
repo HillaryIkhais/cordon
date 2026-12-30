@@ -20,7 +20,7 @@ A startup gives an AI agent a Stellar keypair funded with 500 XLM to pay for met
 8. Reconciler enumerates every slot: `SETTLED | FENCED | EXPIRED | PENDING | ANOMALY`. No "unknown outcome" state.
 
 ## Definition of done
-- [x] 88 deterministic Vitest tests (issuance, policy, verifier, reconciliation, attacks, planner)
+- [x] 93 deterministic Vitest unit tests + 8 browser E2E tests (issuance, policy, verifier, reconciliation, delegation, attacks, planner)
 - [ ] Real Stellar testnet proof: issue → settle → attack → atomic revocation → `tx_bad_seq` replay → reconcile → re-verify
 - [ ] Typed TypeScript SDK with keyless capability boundary
 - [ ] Live web product: Overview, Issue Mandate, Security Lab (12 executed/12 blocked attacks, 1 honestly skipped), Verify & Reconcile

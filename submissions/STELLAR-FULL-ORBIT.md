@@ -71,7 +71,7 @@ Genuine footage from a single live testnet session: `demo/cordon-demo-technical.
 ## Rubric Mapping (Stellar: 30/25/25/20)
 - **Working product (30%):** Live web app with issue/execute/revoke/verify, real testnet tx hashes, Security Lab
 - **Novelty & originality (25%):** Sequence-fenced mandates — combines sequence-fenced pre-authorization, keyless agent execution, on-chain revocation and independent payment reconciliation in one implementation
-- **Tech complexity & execution (25%):** Deterministic policy engine, canonical receipts, atomic revocation, typed SDK, 92 unit + 8 browser E2E tests
+- **Tech complexity & execution (25%):** Deterministic policy engine, canonical receipts, atomic revocation, typed SDK, 93 unit + 8 browser E2E tests
 - **Presentation & pitch (20%):** Narrated video, README, judge guide, honesty table, threat model
 
 ## Tie-breaker (Working Product)

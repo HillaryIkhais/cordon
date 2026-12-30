@@ -34,7 +34,7 @@ A startup gives an AI agent a Stellar keypair funded with 500 XLM to pay for met
 - **Ollama llama3.2:latest** native tool-calling planner (outside the security boundary; unavailability or invalid output becomes `AGENT_PROVIDER_UNAVAILABLE`, never a purchase)
 - **12 executed / 12 blocked live adversarial attacks** in the Security Lab; 1 honestly skipped (on-chain replay verified separately as `tx_bad_seq`)
 - **Typed SDK** and CLI verifier
-- **92 deterministic Vitest tests + 8 browser E2E tests** (fixture ledger, fully offline)
+- **93 deterministic Vitest tests + 8 browser E2E tests** (fixture ledger, fully offline)
 
 ## Links
 - **GitHub:** https://github.com/HillaryIkhais/cordon
@@ -57,7 +57,7 @@ See `REAL_VS_MOCKED.md`. Key honest notes:
 - Sequence limitations documented in `THREAT_MODEL.md` (sequence ordering, all-or-nothing revocation, shared revocation window)
 
 ## Rubric Mapping (Zyrelyx: 35/25/25/15)
-- **Technical Architecture & Engineering Depth (35%):** Real Stellar testnet settlement, deterministic policy engine, canonical receipts, independent verifier, atomic revocation, typed SDK, 92 unit + 8 browser E2E tests
+- **Technical Architecture & Engineering Depth (35%):** Real Stellar testnet settlement, deterministic policy engine, canonical receipts, independent verifier, atomic revocation, typed SDK, 93 unit + 8 browser E2E tests
 - **Innovation & Originality (25%):** Sequence-fenced mandates — combines sequence-fenced pre-authorization, keyless agent execution, on-chain revocation and independent payment reconciliation in one implementation
 - **Real-World Utility & Scalability (25%):** Prevents agent fund drainage, bounded spend, instant revocation, works with existing accounts
 - **Execution & Demo Clarity (15%):** Live web app, Security Lab, narrated video, judge 60-second guide

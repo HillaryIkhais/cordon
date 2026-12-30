@@ -504,7 +504,7 @@ export async function validateDelegation(
     if (!child.payees.every((p) => parent.payees.includes(p))) {
       return { ok: false, code: 'DELEGATION_WIDENING', message: 'Child payees are not a subset of ancestor payees' };
     }
-    if (child.maxPerPaymentStroops > parent.maxPerPaymentStroops) {
+    if (BigInt(child.maxPerPaymentStroops) > BigInt(parent.maxPerPaymentStroops)) {
       return { ok: false, code: 'DELEGATION_WIDENING', message: 'Child per-payment budget exceeds ancestor' };
     }
     if (BigInt(child.maxTime) > BigInt(parent.maxTime)) {

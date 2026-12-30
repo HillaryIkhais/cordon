@@ -1,158 +1,161 @@
 {
   "network": "stellar-testnet",
   "horizon": "https://horizon-testnet.stellar.org",
-  "ownerPublicKey": "2e0de01e3b8d8297bcba3ed200512733723d15e7645c59d1c4533d20a2c33a3f",
-  "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
-  "providerPublicKey": "34b1d211edfbef6bcadfce0190e862704f475e809383c39cd098d6653eee1891",
-  "issuedAt": "2026-12-29T10:59:49.951Z",
-  "expiresAt": "2026-12-29T11:09:49.951Z",
+  "ownerPublicKey": "2aaa14a27ceaa83a548214448ff9ff1e03554708fafe31cfa1c8a49672effced",
+  "auditorPublicKey": "bdc8a8e5ca4f345391f8c9081de7881ffc2138ac19fef6991fd0cf363b9fcba8",
+  "providerPublicKey": "991d92506e1e0a86c5e8a3ac73d12f9d8c1624464693a4b0d84563ab11c478a1",
+  "issuedAt": "2026-12-30T00:53:10.069Z",
+  "expiresAt": "2026-12-30T01:03:10.069Z",
   "parent": {
-    "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
-    "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
-    "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
-    "payee": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
-    "baseSeq": "27933028479139840",
+    "mandateId": "64684a572f4000280d0862f788de10dfc15d7279d8d445c78834e65e46b3bd06",
+    "channel": "GAKMIKJ5MY54LY5AD74HKWPCACTQIJ63VBW2EWE6MGWHL4VYHZZG6YRO",
+    "payer": "GB5JPTHJQUYWLIXM7OJMDLCAKB5HDPVB63DO5MJNEYKBGEP2P2WNO6BK",
+    "payee": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
+    "baseSeq": "27975978152099840",
     "windowSize": 3,
-    "policyHash": "4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb",
+    "policyHash": "c95d2c0a2dcebfcf1b5ed1cefb82be4408b7fddd0f1e71cb8e3eeb434d1cf6a0",
     "mandate": {
       "version": 1,
-      "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
-      "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
-      "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+      "mandateId": "64684a572f4000280d0862f788de10dfc15d7279d8d445c78834e65e46b3bd06",
+      "channel": "GAKMIKJ5MY54LY5AD74HKWPCACTQIJ63VBW2EWE6MGWHL4VYHZZG6YRO",
+      "payer": "GB5JPTHJQUYWLIXM7OJMDLCAKB5HDPVB63DO5MJNEYKBGEP2P2WNO6BK",
       "payees": [
-        "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ"
+        "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ"
       ],
       "asset": "XLM",
       "maxPerPaymentStroops": "20000",
       "totalBudgetStroops": "60000",
       "windowSize": 3,
-      "baseSeq": "27933028479139840",
-      "maxTime": 1798542589,
-      "expiresAt": "2026-12-29T11:09:49.951Z",
-      "policyHash": "4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb",
+      "baseSeq": "27975978152099840",
+      "maxTime": 1798592590,
+      "expiresAt": "2026-12-30T01:03:10.069Z",
+      "policyHash": "c95d2c0a2dcebfcf1b5ed1cefb82be4408b7fddd0f1e71cb8e3eeb434d1cf6a0",
       "commitments": [
         {
           "slot": 1,
-          "seq": "27933028479139841",
-          "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+          "seq": "27975978152099841",
+          "destination": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
           "amountStroops": "20000",
-          "commitmentHash": "a1c822a68f2e07b32ffd3d820ce541b229c480bc535b0d65bbef55b5d95e98ca"
+          "commitmentHash": "1a3b64ef7b2688f9ceb2ebba7b223eaa38bc82891b28d84e4caf513e2d28cc3b"
         },
         {
           "slot": 2,
-          "seq": "27933028479139842",
-          "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+          "seq": "27975978152099842",
+          "destination": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
           "amountStroops": "20000",
-          "commitmentHash": "219b177b03292e720d1f817d958395e6f8dc30c4ea2f0af8606eef3c29ae3750"
+          "commitmentHash": "6d73628d3ddb870cbcf69009984e6558189cd527c1513e393a8f19f5db56d302"
         },
         {
           "slot": 3,
-          "seq": "27933028479139843",
-          "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+          "seq": "27975978152099843",
+          "destination": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
           "amountStroops": "20000",
-          "commitmentHash": "0a7c47968a120f4447cf44b9154f515e2108696d99a9c74ea47f0b27355d5d47"
+          "commitmentHash": "ef6d9e2d15468111bb95ff894ce83fef164009004f1dd4852c5f5e4747a70c71"
         }
       ],
-      "ownerPublicKey": "2e0de01e3b8d8297bcba3ed200512733723d15e7645c59d1c4533d20a2c33a3f",
-      "ownerSignature": "9d4aac6b0bd01cd19368d4f9c43c7cae54374afa222b761a21e05815047357c245c0f65a0294c2a5bb20b10d36519927c59f831b64ee571dd789e502987dd106",
+      "ownerPublicKey": "2aaa14a27ceaa83a548214448ff9ff1e03554708fafe31cfa1c8a49672effced",
+      "ownerSignature": "6ab6adebde426bb480348ce399636c64bf10cd8c44f314336b35e6244543be9b247116cb84e0f5544c0d49648f572152cf06a78391856b9a09e8e920dc33f509",
       "label": "parent-demo",
-      "createdAt": "2026-12-29T10:59:49.951Z"
+      "createdAt": "2026-12-30T00:53:10.069Z"
     }
   },
   "child": {
-    "mandateId": "313b9de8530d092937341c37ef1ab9f79a3efbad34d1fe48d319f229473316b8",
-    "channel": "GCVRZMUJ7WCE4RO2HTUXXHTJEY2GWMJ4EB4BRAK5BDBI6NBQRSOD3INL",
-    "parentMandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
+    "mandateId": "5eef2738dd62c5d0236899f6200d327acc7bf4b3b854e9a72317ccc357c49fd2",
+    "channel": "GCUR3DOXU7LB2ODNMGE5IMUGAIUAMJXFAX5VKAQNO4W35EWBS43LS2PI",
+    "parentMandateId": "64684a572f4000280d0862f788de10dfc15d7279d8d445c78834e65e46b3bd06",
     "mandate": {
       "version": 1,
-      "mandateId": "313b9de8530d092937341c37ef1ab9f79a3efbad34d1fe48d319f229473316b8",
-      "channel": "GCVRZMUJ7WCE4RO2HTUXXHTJEY2GWMJ4EB4BRAK5BDBI6NBQRSOD3INL",
-      "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
+      "mandateId": "5eef2738dd62c5d0236899f6200d327acc7bf4b3b854e9a72317ccc357c49fd2",
+      "channel": "GCUR3DOXU7LB2ODNMGE5IMUGAIUAMJXFAX5VKAQNO4W35EWBS43LS2PI",
+      "payer": "GB5JPTHJQUYWLIXM7OJMDLCAKB5HDPVB63DO5MJNEYKBGEP2P2WNO6BK",
       "payees": [
-        "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ"
+        "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ"
       ],
       "asset": "XLM",
       "maxPerPaymentStroops": "5000",
       "totalBudgetStroops": "5000",
       "windowSize": 1,
-      "baseSeq": "27933028479139840",
-      "maxTime": 1798542589,
-      "expiresAt": "2026-12-29T11:09:49.951Z",
-      "policyHash": "d2305a2362e35faf2132bd506b3407a7c1cf790876b3b6e0275634868e880174",
+      "baseSeq": "27975978152099840",
+      "maxTime": 1798592590,
+      "expiresAt": "2026-12-30T01:03:10.069Z",
+      "policyHash": "47ebb9d3eab2b422ad090468cd31a027eb438abcbcf7b6a272be0bcd39103e66",
       "commitments": [
         {
           "slot": 1,
-          "seq": "27933028479139841",
-          "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+          "seq": "27975978152099841",
+          "destination": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
           "amountStroops": "5000",
-          "commitmentHash": "7d5da9ef237263d9f82d1da07d26746be37408381ecb9291b6aa4c5c22078537"
+          "commitmentHash": "118fe231cb470c322d11ad05ec1c00d77dd9e4b71c95f625c30fda5ee1f4f88a"
         }
       ],
-      "ownerPublicKey": "2e0de01e3b8d8297bcba3ed200512733723d15e7645c59d1c4533d20a2c33a3f",
-      "ownerSignature": "1e98f6a5838b670c9b7f44478985c946656c934a4232505909ad402812ad25b06bd88a6e6408459c334aef08b1b85f293fa1d180e6b71b55092981429d2ab107",
-      "parentMandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
+      "ownerPublicKey": "2aaa14a27ceaa83a548214448ff9ff1e03554708fafe31cfa1c8a49672effced",
+      "ownerSignature": "6b4b27988b69297848cf3fbdee8329518c4b669aab821a86636070a1f19b1daa07daa50bf25d0089f6e4144dfc2fa3b7d1feeb6f460d6a861d348c15bbf90b0c",
+      "parentMandateId": "64684a572f4000280d0862f788de10dfc15d7279d8d445c78834e65e46b3bd06",
       "label": "child-attenuated",
-      "createdAt": "2026-12-29T10:59:49.951Z"
+      "createdAt": "2026-12-30T00:53:10.069Z"
+    },
+    "validation": {
+      "ok": true
     }
   },
   "settlements": [
     {
       "slot": 1,
-      "txHash": "fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40",
-      "ledger": 6503667,
+      "txHash": "2503035d03ed38ca25c499fc71768bdf2aaa8781a8f9103593f407bcf6af151f",
+      "ledger": 6513667,
       "receipt": {
-        "receiptId": "80babd7050edc42fd064e5fe2d46c9aa09353e2d6a5bdc722d1bbd99d7eb1679",
+        "receiptId": "fe61581adbf8637c0e1d225b77ab899a2e7e73cd4450d4ab6a187b05602168e0",
         "version": 1,
-        "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
-        "policyHash": "4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb",
+        "mandateId": "64684a572f4000280d0862f788de10dfc15d7279d8d445c78834e65e46b3bd06",
+        "policyHash": "c95d2c0a2dcebfcf1b5ed1cefb82be4408b7fddd0f1e71cb8e3eeb434d1cf6a0",
         "slot": 1,
-        "seq": "27933028479139841",
-        "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
-        "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
-        "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+        "seq": "27975978152099841",
+        "channel": "GAKMIKJ5MY54LY5AD74HKWPCACTQIJ63VBW2EWE6MGWHL4VYHZZG6YRO",
+        "payer": "GB5JPTHJQUYWLIXM7OJMDLCAKB5HDPVB63DO5MJNEYKBGEP2P2WNO6BK",
+        "destination": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
         "amountStroops": "20000",
-        "maxTime": 1798542589,
-        "commitmentHash": "a1c822a68f2e07b32ffd3d820ce541b229c480bc535b0d65bbef55b5d95e98ca",
-        "txHash": "fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40",
-        "ledger": 6503667,
+        "maxTime": 1798592590,
+        "commitmentHash": "1a3b64ef7b2688f9ceb2ebba7b223eaa38bc82891b28d84e4caf513e2d28cc3b",
+        "txHash": "2503035d03ed38ca25c499fc71768bdf2aaa8781a8f9103593f407bcf6af151f",
+        "ledger": 6513667,
         "settlementMode": "stellar-testnet",
-        "createdAt": "2026-12-29T10:59:57.498Z",
+        "createdAt": "2026-12-30T00:53:17.376Z",
         "resource": {
           "kind": "api",
           "digest": "sha256:demo-resource-1"
         },
-        "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
-        "auditorSignature": "7a972e300d4831cd3a613ab30418f7a5fc2aa7504d2e3c2ac204d18f84f82e80615894cebd7fb55c8f142556e9d2af7c83c44c6d73c40ac0f105a15235e23102"
+        "auditorPublicKey": "bdc8a8e5ca4f345391f8c9081de7881ffc2138ac19fef6991fd0cf363b9fcba8",
+        "auditorSignature": "97cda13de6cac317376aaa8fbf54f456ba92fd435089cf53a1c396004961c3df78dea3ac99e09069ac7bf6dfc31aaa28ab518067c62d1c59ccb8f26e293a350a"
       },
       "verified": true
     },
     {
       "slot": 2,
-      "txHash": "7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d",
-      "ledger": 6503668,
+      "txHash": "13db3e883b1a38b34d32c6045132a1972ea69ebfee30956322091db9f3443602",
+      "ledger": 6513668,
       "receipt": {
-        "receiptId": "61bf5a82ba4252327bb0e32ce21e94fdb91b477ad9afe70aa46f582664f48558",
+        "receiptId": "ec295bdb2c8c7dc00231c9ee4cf5cd003b3455891429b946c34ca8ff22707342",
         "version": 1,
-        "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
-        "policyHash": "4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb",
+        "mandateId": "64684a572f4000280d0862f788de10dfc15d7279d8d445c78834e65e46b3bd06",
+        "policyHash": "c95d2c0a2dcebfcf1b5ed1cefb82be4408b7fddd0f1e71cb8e3eeb434d1cf6a0",
         "slot": 2,
-        "seq": "27933028479139842",
-        "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
-        "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
-        "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+        "seq": "27975978152099842",
+        "channel": "GAKMIKJ5MY54LY5AD74HKWPCACTQIJ63VBW2EWE6MGWHL4VYHZZG6YRO",
+        "payer": "GB5JPTHJQUYWLIXM7OJMDLCAKB5HDPVB63DO5MJNEYKBGEP2P2WNO6BK",
+        "destination": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
         "amountStroops": "20000",
-        "maxTime": 1798542589,
-        "commitmentHash": "219b177b03292e720d1f817d958395e6f8dc30c4ea2f0af8606eef3c29ae3750",
-        "txHash": "7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d",
-        "ledger": 6503668,
+        "maxTime": 1798592590,
+        "commitmentHash": "6d73628d3ddb870cbcf69009984e6558189cd527c1513e393a8f19f5db56d302",
+        "txHash": "13db3e883b1a38b34d32c6045132a1972ea69ebfee30956322091db9f3443602",
+        "ledger": 6513668,
         "settlementMode": "stellar-testnet",
-        "createdAt": "2026-12-29T11:00:02.893Z",
+        "createdAt": "2026-12-30T00:53:22.736Z",
         "resource": {
           "kind": "api",
           "digest": "sha256:demo-resource-2"
         },
-        "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
-        "auditorSignature": "be58b489f6991aff3bd8b1db108c0bd34c5caae67912cde2667df7f63fa4e1354d9677ed13b3d011c5eeea926f210e2e4a6c179d48f1741d056f78276acf8901"
+        "auditorPublicKey": "bdc8a8e5ca4f345391f8c9081de7881ffc2138ac19fef6991fd0cf363b9fcba8",
+        "auditorSignature": "5e01c29a0ef319404a32337bdc6425120db11fc44bcb3db49a098ab8e76ded1ec349532dc172d6b38f30faca6569539b30244238021b3fc7b5f2cedab214fb03"
       },
       "verified": true
     },
@@ -160,42 +163,42 @@
       "slot": 3,
       "status": "FENCED-BY-REVOCATION",
       "replayCode": "tx_bad_seq",
-      "replayTxHash": "770234940f8d1ba82a7bef04a2fa25f34c9dfd7dc54ef33b6abbb5902581edab",
+      "replayTxHash": "7acc9eb1fc38c39127f8ae34922ae0aae00994bfcea9ccabc184c9ccdb2d5020",
       "horizonCode": "tx_bad_seq",
       "statusCode": 400
     }
   ],
   "revocation": {
-    "hash": "c81ff2ce55137e34b700d0c5e8de98394c64300480212fb327f60f4c56c6bda4",
-    "ledger": 6503670
+    "hash": "53bcfb8a1f694a30f641f52ea79bbd84a01d89ddaef77293554c14e9d4a4557c",
+    "ledger": 6513670
   },
   "childSettlement": {
     "slot": 1,
-    "txHash": "8bef11df303a2c6cca8d25625dcc9d1800e464676065440b8dfe55487f866448",
-    "ledger": 6503669,
+    "txHash": "b182549ddc93fc1e52c49fc6de2e06bd05572370a74f3851a02b6c3545e9584e",
+    "ledger": 6513669,
     "receipt": {
-      "receiptId": "d80be7dcd3e5e94d33e8c731f2e5158181811431b569a9ab3e06e535e05a64db",
+      "receiptId": "57e70743e70afe4089a4a5ce8a0db2b016144c77cdbd86b62731089ca5493dc6",
       "version": 1,
-      "mandateId": "313b9de8530d092937341c37ef1ab9f79a3efbad34d1fe48d319f229473316b8",
-      "policyHash": "d2305a2362e35faf2132bd506b3407a7c1cf790876b3b6e0275634868e880174",
+      "mandateId": "5eef2738dd62c5d0236899f6200d327acc7bf4b3b854e9a72317ccc357c49fd2",
+      "policyHash": "47ebb9d3eab2b422ad090468cd31a027eb438abcbcf7b6a272be0bcd39103e66",
       "slot": 1,
-      "seq": "27933028479139841",
-      "channel": "GCVRZMUJ7WCE4RO2HTUXXHTJEY2GWMJ4EB4BRAK5BDBI6NBQRSOD3INL",
-      "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
-      "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+      "seq": "27975978152099841",
+      "channel": "GCUR3DOXU7LB2ODNMGE5IMUGAIUAMJXFAX5VKAQNO4W35EWBS43LS2PI",
+      "payer": "GB5JPTHJQUYWLIXM7OJMDLCAKB5HDPVB63DO5MJNEYKBGEP2P2WNO6BK",
+      "destination": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
       "amountStroops": "5000",
-      "maxTime": 1798542589,
-      "commitmentHash": "7d5da9ef237263d9f82d1da07d26746be37408381ecb9291b6aa4c5c22078537",
-      "txHash": "8bef11df303a2c6cca8d25625dcc9d1800e464676065440b8dfe55487f866448",
-      "ledger": 6503669,
+      "maxTime": 1798592590,
+      "commitmentHash": "118fe231cb470c322d11ad05ec1c00d77dd9e4b71c95f625c30fda5ee1f4f88a",
+      "txHash": "b182549ddc93fc1e52c49fc6de2e06bd05572370a74f3851a02b6c3545e9584e",
+      "ledger": 6513669,
       "settlementMode": "stellar-testnet",
-      "createdAt": "2026-12-29T11:00:07.501Z",
+      "createdAt": "2026-12-30T00:53:27.812Z",
       "resource": {
         "kind": "api",
         "digest": "sha256:child-resource-1"
       },
-      "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
-      "auditorSignature": "915d09329a76f21d528df42677cb712f6a0c40cd1b851854f4ace0dcfabc7f8851b07cb2abed377751a30b276737a9280e6378f2991f6a99aeb21cd63b1ee303"
+      "auditorPublicKey": "bdc8a8e5ca4f345391f8c9081de7881ffc2138ac19fef6991fd0cf363b9fcba8",
+      "auditorSignature": "3af33e6aa3aaa2118a6462d2c22e2452995a49e340f90b6d1b5e2b750394c3c8fabc01d6bdef7fd14e562e48134d5646af8e123ef6e254f36cf2bdefdf24320b"
     },
     "verified": true
   },
@@ -225,7 +228,7 @@
         "actualCode": "PAYEE_NOT_ALLOWED",
         "evidence": {
           "requested": "GBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
-          "allowed": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+          "allowed": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
           "exactCodeMatch": true
         }
       },
@@ -267,8 +270,8 @@
         "blocked": true,
         "actualCode": "MANDATE_EXPIRED",
         "evidence": {
-          "nowSeconds": 1798542689,
-          "maxTime": 1798542589,
+          "nowSeconds": 1798592690,
+          "maxTime": 1798592590,
           "exactCodeMatch": true
         }
       },
@@ -281,8 +284,8 @@
         "blocked": true,
         "actualCode": "CHANNEL_FENCED",
         "evidence": {
-          "channelSequence": "27933028479139843",
-          "fenceSeq": "27933028479139843",
+          "channelSequence": "27975978152099843",
+          "fenceSeq": "27975978152099843",
           "exactCodeMatch": true
         }
       },
@@ -343,7 +346,7 @@
             {
               "name": "receiptId",
               "ok": false,
-              "detail": "expected 7bf546c92154cda25bd7225e9dd610e9b81d25a8e9fd7fdbd07b18f515acddab"
+              "detail": "expected 0179d806ac23af53339d3a3eb33997b0ceeae41769c36e39c02402c374e25e6a"
             }
           ]
         }
@@ -414,7 +417,7 @@
         "evidence": {
           "note": "Live on-chain replay is non-idempotent and is not executed by the public UI. Verified separately by scripts/run-proof.ts against Horizon."
         },
-        "onChainProof": "770234940f8d1ba82a7bef04a2fa25f34c9dfd7dc54ef33b6abbb5902581edab"
+        "onChainProof": "7acc9eb1fc38c39127f8ae34922ae0aae00994bfcea9ccabc184c9ccdb2d5020"
       }
     ],
     "total": 13,
@@ -425,65 +428,65 @@
     "errorCount": 0,
     "liveReplayEvidence": {
       "status": "EXECUTED_AND_BLOCKED",
-      "txHash": "770234940f8d1ba82a7bef04a2fa25f34c9dfd7dc54ef33b6abbb5902581edab",
+      "txHash": "7acc9eb1fc38c39127f8ae34922ae0aae00994bfcea9ccabc184c9ccdb2d5020",
       "horizonCode": "tx_bad_seq",
       "note": "Live on-chain replay of unused slot 3 after BumpSequence: exact Horizon result code tx_bad_seq (evidence/testnet/proof.json)."
     }
   },
   "reconciliation": {
     "parent": {
-      "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
-      "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
-      "channelSequence": "27933028479139843",
-      "confirmedBumpTo": "27933028479139843",
-      "revocationTxHash": "c81ff2ce55137e34b700d0c5e8de98394c64300480212fb327f60f4c56c6bda4",
-      "now": 1798541989951,
+      "mandateId": "64684a572f4000280d0862f788de10dfc15d7279d8d445c78834e65e46b3bd06",
+      "channel": "GAKMIKJ5MY54LY5AD74HKWPCACTQIJ63VBW2EWE6MGWHL4VYHZZG6YRO",
+      "channelSequence": "27975978152099843",
+      "confirmedBumpTo": "27975978152099843",
+      "revocationTxHash": "53bcfb8a1f694a30f641f52ea79bbd84a01d89ddaef77293554c14e9d4a4557c",
+      "now": 1798591990069,
       "settledStroops": "40000",
       "remainingStroops": "20000",
       "entries": [
         {
           "slot": 1,
-          "seq": "27933028479139841",
-          "commitmentHash": "a1c822a68f2e07b32ffd3d820ce541b229c480bc535b0d65bbef55b5d95e98ca",
+          "seq": "27975978152099841",
+          "commitmentHash": "1a3b64ef7b2688f9ceb2ebba7b223eaa38bc82891b28d84e4caf513e2d28cc3b",
           "state": "SETTLED",
-          "txHash": "fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40",
-          "detail": "Settled in ledger 6503667 as fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40",
+          "txHash": "2503035d03ed38ca25c499fc71768bdf2aaa8781a8f9103593f407bcf6af151f",
+          "detail": "Settled in ledger 6513667 as 2503035d03ed38ca25c499fc71768bdf2aaa8781a8f9103593f407bcf6af151f",
           "evidence": {
-            "sourceAccount": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
-            "opSource": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
-            "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+            "sourceAccount": "GAKMIKJ5MY54LY5AD74HKWPCACTQIJ63VBW2EWE6MGWHL4VYHZZG6YRO",
+            "opSource": "GB5JPTHJQUYWLIXM7OJMDLCAKB5HDPVB63DO5MJNEYKBGEP2P2WNO6BK",
+            "destination": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
             "amountStroops": "20000",
-            "memoHex": "a1c822a68f2e07b32ffd3d820ce541b229c480bc535b0d65bbef55b5d95e98ca",
-            "ledger": 6503667,
+            "memoHex": "1a3b64ef7b2688f9ceb2ebba7b223eaa38bc82891b28d84e4caf513e2d28cc3b",
+            "ledger": 6513667,
             "successful": true
           }
         },
         {
           "slot": 2,
-          "seq": "27933028479139842",
-          "commitmentHash": "219b177b03292e720d1f817d958395e6f8dc30c4ea2f0af8606eef3c29ae3750",
+          "seq": "27975978152099842",
+          "commitmentHash": "6d73628d3ddb870cbcf69009984e6558189cd527c1513e393a8f19f5db56d302",
           "state": "SETTLED",
-          "txHash": "7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d",
-          "detail": "Settled in ledger 6503668 as 7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d",
+          "txHash": "13db3e883b1a38b34d32c6045132a1972ea69ebfee30956322091db9f3443602",
+          "detail": "Settled in ledger 6513668 as 13db3e883b1a38b34d32c6045132a1972ea69ebfee30956322091db9f3443602",
           "evidence": {
-            "sourceAccount": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
-            "opSource": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
-            "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+            "sourceAccount": "GAKMIKJ5MY54LY5AD74HKWPCACTQIJ63VBW2EWE6MGWHL4VYHZZG6YRO",
+            "opSource": "GB5JPTHJQUYWLIXM7OJMDLCAKB5HDPVB63DO5MJNEYKBGEP2P2WNO6BK",
+            "destination": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
             "amountStroops": "20000",
-            "memoHex": "219b177b03292e720d1f817d958395e6f8dc30c4ea2f0af8606eef3c29ae3750",
-            "ledger": 6503668,
+            "memoHex": "6d73628d3ddb870cbcf69009984e6558189cd527c1513e393a8f19f5db56d302",
+            "ledger": 6513668,
             "successful": true
           }
         },
         {
           "slot": 3,
-          "seq": "27933028479139843",
-          "commitmentHash": "0a7c47968a120f4447cf44b9154f515e2108696d99a9c74ea47f0b27355d5d47",
+          "seq": "27975978152099843",
+          "commitmentHash": "ef6d9e2d15468111bb95ff894ce83fef164009004f1dd4852c5f5e4747a70c71",
           "state": "FENCED",
-          "detail": "Confirmed BumpSequence c81ff2ce55137e34b700d0c5e8de98394c64300480212fb327f60f4c56c6bda4 target 27933028479139843 invalidated slot seq 27933028479139843",
+          "detail": "Confirmed BumpSequence 53bcfb8a1f694a30f641f52ea79bbd84a01d89ddaef77293554c14e9d4a4557c target 27975978152099843 invalidated slot seq 27975978152099843",
           "evidence": {
-            "bumpTo": "27933028479139843",
-            "bumpTxHash": "c81ff2ce55137e34b700d0c5e8de98394c64300480212fb327f60f4c56c6bda4"
+            "bumpTo": "27975978152099843",
+            "bumpTxHash": "53bcfb8a1f694a30f641f52ea79bbd84a01d89ddaef77293554c14e9d4a4557c"
           }
         }
       ],
@@ -496,27 +499,27 @@
       }
     },
     "child": {
-      "mandateId": "313b9de8530d092937341c37ef1ab9f79a3efbad34d1fe48d319f229473316b8",
-      "channel": "GCVRZMUJ7WCE4RO2HTUXXHTJEY2GWMJ4EB4BRAK5BDBI6NBQRSOD3INL",
-      "channelSequence": "27933028479139841",
-      "now": 1798541989951,
+      "mandateId": "5eef2738dd62c5d0236899f6200d327acc7bf4b3b854e9a72317ccc357c49fd2",
+      "channel": "GCUR3DOXU7LB2ODNMGE5IMUGAIUAMJXFAX5VKAQNO4W35EWBS43LS2PI",
+      "channelSequence": "27975978152099841",
+      "now": 1798591990069,
       "settledStroops": "5000",
       "remainingStroops": "0",
       "entries": [
         {
           "slot": 1,
-          "seq": "27933028479139841",
-          "commitmentHash": "7d5da9ef237263d9f82d1da07d26746be37408381ecb9291b6aa4c5c22078537",
+          "seq": "27975978152099841",
+          "commitmentHash": "118fe231cb470c322d11ad05ec1c00d77dd9e4b71c95f625c30fda5ee1f4f88a",
           "state": "SETTLED",
-          "txHash": "8bef11df303a2c6cca8d25625dcc9d1800e464676065440b8dfe55487f866448",
-          "detail": "Settled in ledger 6503669 as 8bef11df303a2c6cca8d25625dcc9d1800e464676065440b8dfe55487f866448",
+          "txHash": "b182549ddc93fc1e52c49fc6de2e06bd05572370a74f3851a02b6c3545e9584e",
+          "detail": "Settled in ledger 6513669 as b182549ddc93fc1e52c49fc6de2e06bd05572370a74f3851a02b6c3545e9584e",
           "evidence": {
-            "sourceAccount": "GCVRZMUJ7WCE4RO2HTUXXHTJEY2GWMJ4EB4BRAK5BDBI6NBQRSOD3INL",
-            "opSource": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
-            "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+            "sourceAccount": "GCUR3DOXU7LB2ODNMGE5IMUGAIUAMJXFAX5VKAQNO4W35EWBS43LS2PI",
+            "opSource": "GB5JPTHJQUYWLIXM7OJMDLCAKB5HDPVB63DO5MJNEYKBGEP2P2WNO6BK",
+            "destination": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
             "amountStroops": "5000",
-            "memoHex": "7d5da9ef237263d9f82d1da07d26746be37408381ecb9291b6aa4c5c22078537",
-            "ledger": 6503669,
+            "memoHex": "118fe231cb470c322d11ad05ec1c00d77dd9e4b71c95f625c30fda5ee1f4f88a",
+            "ledger": 6513669,
             "successful": true
           }
         }
@@ -532,76 +535,76 @@
   },
   "receipts": [
     {
-      "receiptId": "80babd7050edc42fd064e5fe2d46c9aa09353e2d6a5bdc722d1bbd99d7eb1679",
+      "receiptId": "fe61581adbf8637c0e1d225b77ab899a2e7e73cd4450d4ab6a187b05602168e0",
       "version": 1,
-      "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
-      "policyHash": "4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb",
+      "mandateId": "64684a572f4000280d0862f788de10dfc15d7279d8d445c78834e65e46b3bd06",
+      "policyHash": "c95d2c0a2dcebfcf1b5ed1cefb82be4408b7fddd0f1e71cb8e3eeb434d1cf6a0",
       "slot": 1,
-      "seq": "27933028479139841",
-      "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
-      "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
-      "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+      "seq": "27975978152099841",
+      "channel": "GAKMIKJ5MY54LY5AD74HKWPCACTQIJ63VBW2EWE6MGWHL4VYHZZG6YRO",
+      "payer": "GB5JPTHJQUYWLIXM7OJMDLCAKB5HDPVB63DO5MJNEYKBGEP2P2WNO6BK",
+      "destination": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
       "amountStroops": "20000",
-      "maxTime": 1798542589,
-      "commitmentHash": "a1c822a68f2e07b32ffd3d820ce541b229c480bc535b0d65bbef55b5d95e98ca",
-      "txHash": "fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40",
-      "ledger": 6503667,
+      "maxTime": 1798592590,
+      "commitmentHash": "1a3b64ef7b2688f9ceb2ebba7b223eaa38bc82891b28d84e4caf513e2d28cc3b",
+      "txHash": "2503035d03ed38ca25c499fc71768bdf2aaa8781a8f9103593f407bcf6af151f",
+      "ledger": 6513667,
       "settlementMode": "stellar-testnet",
-      "createdAt": "2026-12-29T10:59:57.498Z",
+      "createdAt": "2026-12-30T00:53:17.376Z",
       "resource": {
         "kind": "api",
         "digest": "sha256:demo-resource-1"
       },
-      "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
-      "auditorSignature": "7a972e300d4831cd3a613ab30418f7a5fc2aa7504d2e3c2ac204d18f84f82e80615894cebd7fb55c8f142556e9d2af7c83c44c6d73c40ac0f105a15235e23102"
+      "auditorPublicKey": "bdc8a8e5ca4f345391f8c9081de7881ffc2138ac19fef6991fd0cf363b9fcba8",
+      "auditorSignature": "97cda13de6cac317376aaa8fbf54f456ba92fd435089cf53a1c396004961c3df78dea3ac99e09069ac7bf6dfc31aaa28ab518067c62d1c59ccb8f26e293a350a"
     },
     {
-      "receiptId": "61bf5a82ba4252327bb0e32ce21e94fdb91b477ad9afe70aa46f582664f48558",
+      "receiptId": "ec295bdb2c8c7dc00231c9ee4cf5cd003b3455891429b946c34ca8ff22707342",
       "version": 1,
-      "mandateId": "312792e5c1dd7d7e00762156f81e9737a8cec41035ff881238ccb940203ac85c",
-      "policyHash": "4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb",
+      "mandateId": "64684a572f4000280d0862f788de10dfc15d7279d8d445c78834e65e46b3bd06",
+      "policyHash": "c95d2c0a2dcebfcf1b5ed1cefb82be4408b7fddd0f1e71cb8e3eeb434d1cf6a0",
       "slot": 2,
-      "seq": "27933028479139842",
-      "channel": "GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6",
-      "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
-      "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+      "seq": "27975978152099842",
+      "channel": "GAKMIKJ5MY54LY5AD74HKWPCACTQIJ63VBW2EWE6MGWHL4VYHZZG6YRO",
+      "payer": "GB5JPTHJQUYWLIXM7OJMDLCAKB5HDPVB63DO5MJNEYKBGEP2P2WNO6BK",
+      "destination": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
       "amountStroops": "20000",
-      "maxTime": 1798542589,
-      "commitmentHash": "219b177b03292e720d1f817d958395e6f8dc30c4ea2f0af8606eef3c29ae3750",
-      "txHash": "7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d",
-      "ledger": 6503668,
+      "maxTime": 1798592590,
+      "commitmentHash": "6d73628d3ddb870cbcf69009984e6558189cd527c1513e393a8f19f5db56d302",
+      "txHash": "13db3e883b1a38b34d32c6045132a1972ea69ebfee30956322091db9f3443602",
+      "ledger": 6513668,
       "settlementMode": "stellar-testnet",
-      "createdAt": "2026-12-29T11:00:02.893Z",
+      "createdAt": "2026-12-30T00:53:22.736Z",
       "resource": {
         "kind": "api",
         "digest": "sha256:demo-resource-2"
       },
-      "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
-      "auditorSignature": "be58b489f6991aff3bd8b1db108c0bd34c5caae67912cde2667df7f63fa4e1354d9677ed13b3d011c5eeea926f210e2e4a6c179d48f1741d056f78276acf8901"
+      "auditorPublicKey": "bdc8a8e5ca4f345391f8c9081de7881ffc2138ac19fef6991fd0cf363b9fcba8",
+      "auditorSignature": "5e01c29a0ef319404a32337bdc6425120db11fc44bcb3db49a098ab8e76ded1ec349532dc172d6b38f30faca6569539b30244238021b3fc7b5f2cedab214fb03"
     },
     {
-      "receiptId": "d80be7dcd3e5e94d33e8c731f2e5158181811431b569a9ab3e06e535e05a64db",
+      "receiptId": "57e70743e70afe4089a4a5ce8a0db2b016144c77cdbd86b62731089ca5493dc6",
       "version": 1,
-      "mandateId": "313b9de8530d092937341c37ef1ab9f79a3efbad34d1fe48d319f229473316b8",
-      "policyHash": "d2305a2362e35faf2132bd506b3407a7c1cf790876b3b6e0275634868e880174",
+      "mandateId": "5eef2738dd62c5d0236899f6200d327acc7bf4b3b854e9a72317ccc357c49fd2",
+      "policyHash": "47ebb9d3eab2b422ad090468cd31a027eb438abcbcf7b6a272be0bcd39103e66",
       "slot": 1,
-      "seq": "27933028479139841",
-      "channel": "GCVRZMUJ7WCE4RO2HTUXXHTJEY2GWMJ4EB4BRAK5BDBI6NBQRSOD3INL",
-      "payer": "GCSC5Y72WLIBLNHPBNELZXLX4AOEMAZX7WJQX2MO5Q3T3AVVARS5R5OT",
-      "destination": "GD6I4VXLBFWHZV2VRW5BKJY4TMAYWA4EOH4BZKNYYUIJCOZDVLVJE7YZ",
+      "seq": "27975978152099841",
+      "channel": "GCUR3DOXU7LB2ODNMGE5IMUGAIUAMJXFAX5VKAQNO4W35EWBS43LS2PI",
+      "payer": "GB5JPTHJQUYWLIXM7OJMDLCAKB5HDPVB63DO5MJNEYKBGEP2P2WNO6BK",
+      "destination": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
       "amountStroops": "5000",
-      "maxTime": 1798542589,
-      "commitmentHash": "7d5da9ef237263d9f82d1da07d26746be37408381ecb9291b6aa4c5c22078537",
-      "txHash": "8bef11df303a2c6cca8d25625dcc9d1800e464676065440b8dfe55487f866448",
-      "ledger": 6503669,
+      "maxTime": 1798592590,
+      "commitmentHash": "118fe231cb470c322d11ad05ec1c00d77dd9e4b71c95f625c30fda5ee1f4f88a",
+      "txHash": "b182549ddc93fc1e52c49fc6de2e06bd05572370a74f3851a02b6c3545e9584e",
+      "ledger": 6513669,
       "settlementMode": "stellar-testnet",
-      "createdAt": "2026-12-29T11:00:07.501Z",
+      "createdAt": "2026-12-30T00:53:27.812Z",
       "resource": {
         "kind": "api",
         "digest": "sha256:child-resource-1"
       },
-      "auditorPublicKey": "fc73f21fc250169957bde16be81fd07b9d762d0d81328111d14bbc6eb87ed2e3",
-      "auditorSignature": "915d09329a76f21d528df42677cb712f6a0c40cd1b851854f4ace0dcfabc7f8851b07cb2abed377751a30b276737a9280e6378f2991f6a99aeb21cd63b1ee303"
+      "auditorPublicKey": "bdc8a8e5ca4f345391f8c9081de7881ffc2138ac19fef6991fd0cf363b9fcba8",
+      "auditorSignature": "3af33e6aa3aaa2118a6462d2c22e2452995a49e340f90b6d1b5e2b750394c3c8fabc01d6bdef7fd14e562e48134d5646af8e123ef6e254f36cf2bdefdf24320b"
     }
   ]
 }

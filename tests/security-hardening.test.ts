@@ -195,6 +195,101 @@ describe('security hardening regressions', () => {
     if (!result.ok) expect(result.code).toBe('BUDGET_EXCEEDED');
   });
 
+  it('delegation attenuation compares budgets numerically, not lexicographically', async () => {
+    // Parent max per payment '20000' (3 slots = 60000 total), child '5000' (1 slot).
+    // Lexicographic comparison rejects '5000' > '20000'; numeric comparison allows it.
+    const { ledger, secrets, bundle } = await makeFixture({ windowSize: 3, amount: '20000' });
+    const child = await issueMandate(
+      {
+        label: 'attenuated-child',
+        payer: bundle.mandate.payer,
+        asset: 'XLM',
+        amountsStroops: ['5000'],
+        payees: [bundle.mandate.payees[0]],
+        expiresAt: bundle.mandate.expiresAt,
+        parentMandateId: bundle.mandate.mandateId,
+      },
+      { ...secrets, channelSecret: seed() },
+      ledger,
+      { now: NOW },
+    );
+    const ok = await validateDelegation(child.mandate, [bundle.mandate], [bundle, child], ledger, { now: NOW });
+    expect(ok).toEqual({ ok: true });
+
+    // Widening payee set, per-payment budget or expiry fails closed.
+    const widenedPayee = await issueMandate(
+      {
+        label: 'widened-payee',
+        payer: bundle.mandate.payer,
+        asset: 'XLM',
+        amountsStroops: ['5000'],
+        payees: [bundle.mandate.payees[0], Keypair.random().publicKey()],
+        expiresAt: bundle.mandate.expiresAt,
+        parentMandateId: bundle.mandate.mandateId,
+      },
+      { ...secrets, channelSecret: seed() },
+      ledger,
+      { now: NOW },
+    );
+    const badPayee = await validateDelegation(widenedPayee.mandate, [bundle.mandate], [bundle, widenedPayee], ledger, { now: NOW });
+    expect(badPayee.ok).toBe(false);
+    if (!badPayee.ok) expect(badPayee.code).toBe('DELEGATION_WIDENING');
+
+    const widenedAmount = await issueMandate(
+      {
+        label: 'widened-amount',
+        payer: bundle.mandate.payer,
+        asset: 'XLM',
+        amountsStroops: ['30000'],
+        payees: [bundle.mandate.payees[0]],
+        expiresAt: bundle.mandate.expiresAt,
+        parentMandateId: bundle.mandate.mandateId,
+      },
+      { ...secrets, channelSecret: seed() },
+      ledger,
+      { now: NOW },
+    );
+    const badAmount = await validateDelegation(widenedAmount.mandate, [bundle.mandate], [bundle, widenedAmount], ledger, { now: NOW });
+    expect(badAmount.ok).toBe(false);
+    if (!badAmount.ok) expect(badAmount.code).toBe('DELEGATION_WIDENING');
+
+    const widenedExpiry = await issueMandate(
+      {
+        label: 'widened-expiry',
+        payer: bundle.mandate.payer,
+        asset: 'XLM',
+        amountsStroops: ['5000'],
+        payees: [bundle.mandate.payees[0]],
+        expiresAt: new Date(Date.parse(bundle.mandate.expiresAt) + 3600_000).toISOString(),
+        parentMandateId: bundle.mandate.mandateId,
+      },
+      { ...secrets, channelSecret: seed() },
+      ledger,
+      { now: NOW },
+    );
+    const badExpiry = await validateDelegation(widenedExpiry.mandate, [bundle.mandate], [bundle, widenedExpiry], ledger, { now: NOW });
+    expect(badExpiry.ok).toBe(false);
+    if (!badExpiry.ok) expect(badExpiry.code).toBe('DELEGATION_WIDENING');
+
+    const differentOwner = await issueMandate(
+      {
+        label: 'other-owner',
+        payer: bundle.mandate.payer,
+        asset: 'XLM',
+        amountsStroops: ['5000'],
+        payees: [bundle.mandate.payees[0]],
+        expiresAt: bundle.mandate.expiresAt,
+        parentMandateId: bundle.mandate.mandateId,
+      },
+      { ...secrets, channelSecret: seed(), ownerSecret: seed() },
+      ledger,
+      { now: NOW },
+    );
+    const badOwner = await validateDelegation(differentOwner.mandate, [bundle.mandate], [bundle, differentOwner], ledger, { now: NOW });
+    expect(badOwner.ok).toBe(false);
+    if (!badOwner.ok) expect(badOwner.code).toBe('DELEGATION_WIDENING');
+  });
+
   it('planCascadeRevocations rejects trees requiring more than 20 distinct signatures', () => {
     const bundles: MandateBundle[] = [];
     for (let i = 0; i < 21; i++) {

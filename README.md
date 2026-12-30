@@ -1,6 +1,6 @@
 # Cordon
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-black)](./LICENSE) [![Tests](https://img.shields.io/badge/tests-88%20passing-brightgreen)](#tests) [![Network](https://img.shields.io/badge/network-Stellar%20testnet-yellow)](#real-testnet-proof) [![Runtime](https://img.shields.io/badge/runtime-TypeScript%20%2B%20Node%2024%2B-1f2937)](#how-to-run)
+[![License: MIT](https://img.shields.io/badge/license-MIT-black)](./LICENSE) [![Tests](https://img.shields.io/badge/tests-93%20unit%20%2B%208%20E2E-brightgreen)](#tests) [![Network](https://img.shields.io/badge/network-Stellar%20testnet-yellow)](#real-testnet-proof) [![Runtime](https://img.shields.io/badge/runtime-TypeScript%20%2B%20Node%2024%2B-1f2937)](#how-to-run)
 
 ### Give agents spending authority — without giving them signing authority.
 
@@ -60,9 +60,11 @@ The receipt is signed by Cordon's auditor key (disclosed testnet public key in `
 
 ```bash
 npm install
-npm test                                     # 120+ deterministic tests
+npm test                                     # 93 deterministic unit tests (+ 8 browser E2E)
 npm run proof                                # live Stellar testnet issue → pay → revoke → reconcile
-npm run verify -- evidence/testnet/parent-receipt.json
+npm run verify -- evidence/testnet/parent-receipt-1.json \
+  --mandate evidence/testnet/parent-mandate.json \
+  --auditor-key <64-hex-auditor-seed> --owner-key <64-hex-owner-seed>
 ```
 
 Run locally: `npm start` → `http://127.0.0.1:8787` (Stellar testnet via Horizon, no secrets required). For a persistent judging URL, deploy the Node.js server to Vercel — see `vercel.json` and the deployment notes in `REPRODUCE.md`. Testnet only; testnet XLM has no monetary value.
@@ -107,7 +109,7 @@ Demo videos (genuine footage from a single live testnet session): [`demo/cordon-
 
 **Sequence limitations (honest).** Stellar sequence numbers belong to transaction source accounts, and a source account can submit only one transaction per ledger. This creates three constraints:
 
-1. **Sequence ordering.** Transactions using one channel account must be submitted in strictly increasing sequence order. Concurrent submissions to the same channel will fail with `tx_bad_seq` — Cordon's policy engine serializes submissions and treats this as a `CONCURRENT_SUBMISSION` rejection.
+1. **Sequence ordering.** Transactions using one channel account must be submitted in strictly increasing sequence order. Concurrent submissions to the same channel fail with `tx_bad_seq` — the server's per-channel lock serializes submissions and a sequence race is classified as `CHANNEL_FENCED`.
 2. **All-or-nothing revocation.** `BumpSequence(bumpTo = S+N)` invalidates every outstanding authorization at or below sequence `S+N`, not just a selectively chosen payment. You cannot revoke slot 3 while keeping slot 2 alive on the same channel — once the window moves, all earlier unspent envelopes are dead.
 3. **Shared revocation window.** Cascade revocation across parent and child mandates works when they share the relevant sequence account and revocation window. A child mandate on a different channel is revoked independently.
 
@@ -121,18 +123,19 @@ This is the trade-off behind Cordon's simplicity: bounded, auditable authorizati
 
 _Populated by `npm run proof` against `https://horizon-testnet.stellar.org` — see [`evidence/testnet/proof.json`](./evidence/testnet/proof.json)._
 
-Generated `2026-12-29T10:59:49.951Z`, artifact SHA-256 `9196858e41ef8767ff6e9fe9ab0492ec251b5059a5fca9bcd814f7196a1869f3` (see [`PROOF_INDEX.md`](./PROOF_INDEX.md) for every hash and identity):
+Generated `2026-12-30T00:53:10.069Z`, artifact SHA-256 `2ed5e6bc083676511683004cd5b8f2c39a05ed69979d6e35bb597fa702a3ec93` (see [`PROOF_INDEX.md`](./PROOF_INDEX.md) for every hash and identity):
 
 | Step | Verification |
 | --- | --- |
-| Parent mandate issued | channel `GCL2MYEAZOXU7UUTHHCFRZSAOKQTZBX373VI4MODIGAPUA6VHQJXPLT6`, policy hash `4e3a5a27b816c6bba3d5f06d60087e50384db25bbb28a0b05ce8067a1fc940bb`, 3 slots |
-| Authorized settlement #1 | `fadbe98d65d37c671a129fc9faf7ef567fb5fd66ee534152ce7caa6bbe786a40`, ledger `6503667`, `successful: true` |
-| Authorized settlement #2 | `7e3eaa758c1e61966af29e0411e27fe44a2ccf28a382d24031792cea0c30e33d`, ledger `6503668`, `successful: true` |
-| Atomic cascade revocation (`BumpSequence`) | `c81ff2ce55137e34b700d0c5e8de98394c64300480212fb327f60f4c56c6bda4`, ledger `6503670` |
-| Unspent envelope replay after revoke | `770234940f8d1ba82a7bef04a2fa25f34c9dfd7dc54ef33b6abbb5902581edab` → `tx_bad_seq` from Horizon |
-| Receipts independently verified | 2/2 against live ledger |
+| Parent mandate issued | channel `GAKMIKJ5MY54LY5AD74HKWPCACTQIJ63VBW2EWE6MGWHL4VYHZZG6YRO`, policy hash `c95d2c0a2dcebfcf1b5ed1cefb82be4408b7fddd0f1e71cb8e3eeb434d1cf6a0`, 3 slots |
+| Child delegation attenuated | `validateDelegation` + `verifyAncestorsAtExecution` both returned `ok: true` on live channels |
+| Authorized settlement #1 | `2503035d03ed38ca25c499fc71768bdf2aaa8781a8f9103593f407bcf6af151f`, ledger `6513667`, `successful: true` |
+| Authorized settlement #2 | `13db3e883b1a38b34d32c6045132a1972ea69ebfee30956322091db9f3443602`, ledger `6513668`, `successful: true` |
+| Atomic cascade revocation (`BumpSequence`) | `53bcfb8a1f694a30f641f52ea79bbd84a01d89ddaef77293554c14e9d4a4557c`, ledger `6513670` |
+| Unspent envelope replay after revoke | `7acc9eb1fc38c39127f8ae34922ae0aae00994bfcea9ccabc184c9ccdb2d5020` → `tx_bad_seq` from Horizon |
+| Receipts independently verified | 3/3 against live ledger (parent ×2, child ×1) |
 | Adversarial attacks blocked | 12 executed, 12 blocked; 1 honestly skipped (on-chain replay verified separately as `tx_bad_seq`) |
-| Reconciliation | Parent: 2 SETTLED, 1 FENCED; child: 1 SETTLED (`8bef11df303a2c6cca8d25625dcc9d1800e464676065440b8dfe55487f866448`, ledger `6503669`) |
+| Reconciliation | Parent: 2 SETTLED, 1 FENCED; child: 1 SETTLED (`b182549ddc93fc1e52c49fc6de2e06bd05572370a74f3851a02b6c3545e9584e`, ledger `6513669`) |
 
 Separate live autonomous-agent E2E (`evidence/live/e2e-report.json`, `2026-12-29T11:04:26.867Z`): `llama3.2:latest` native tool calls selected offer/slot, host settled `f41f6ba388062dcd60b8f9b06a6c6f85f69d61b2fe4a1b6ec7b5a74e67b75712` (ledger `6503716`), 17 verification checks passed, live CoinGecko XLM/USD `0.109142` delivered with digest `5aab22100de936b5a24f93b5b272969db01676d7e5efb77c8be4ebb47f61806b`, revocation `a954a34d35fb911f6a12e9be453502783b0457e1bbca58da396352596dce1837` (ledger `6503718`).
 
