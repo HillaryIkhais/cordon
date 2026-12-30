@@ -320,7 +320,7 @@ function renderMeta() {
   $('metaMode').textContent = meta?.mode || health?.mode || '—';
   $('metaHorizon').textContent = meta?.horizon || health?.horizon || '—';
   $('metaModel').textContent = meta?.agentProvider ? `${meta.agentProvider.kind}/${meta.agentProvider.model}` : (health?.agentModel || '—');
-  $('metaPolicy').textContent = Array.isArray(meta?.policyOrder) ? `${meta.policyOrder.length} deterministic checks` : '—';
+  $('metaPolicy').textContent = Array.isArray(meta?.policyOrder) ? `${meta.policyOrder.length} ordered guards` : '—';
   const noteParts = [];
   if (meta?.honestNote) noteParts.push(meta.honestNote);
   if (health?.persistenceWarning) noteParts.push(`Persistence: ${health.persistenceWarning}`);
@@ -328,7 +328,7 @@ function renderMeta() {
 
   // Default the payee to the disclosed live provider so the default UI path can
   // settle the provider's offer. Leaving it blank still falls back to the payer
-  // account on the server, which the deterministic policy correctly rejects.
+  // account on the server, which the ordered guard correctly rejects.
   const payeeInput = $('issuePayee');
   const providerAddress = meta?.identities?.providerStellarAddress;
   if (payeeInput && providerAddress && !payeeInput.value.trim()) {
@@ -1270,7 +1270,7 @@ async function handleManualExecute() {
   if (!slot) { setFeedback('agentFeedback', 'No slot available to execute.', 'error'); return; }
 
   setBusy('manual', true);
-  setFeedback('agentFeedback', `Submitting manual execution for slot ${slot} through the deterministic policy engine…`, 'warn');
+  setFeedback('agentFeedback', `Submitting the approved purchase for slot ${slot} through the ordered guard…`, 'warn');
   state.activeTrace = null;
   state.lastExecutionResult = null;
   state.activeDelivery = null;

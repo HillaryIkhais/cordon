@@ -4,34 +4,36 @@
 Cordon
 
 ## One-Liner
-Give agents spending authority — without giving them signing authority. Bounded, keyless payment capabilities for autonomous AI agents.
-
-Cordon combines sequence-fenced pre-authorization, keyless agent execution, on-chain revocation and independent payment reconciliation in one implementation.
+**Let your AI agent pay for what you approve. Keep your money safe.**
 
 ## The Problem
-Autonomous AI agents that pay for APIs, data and compute need spending authority. Handing an agent a wallet key is the default — and the failure mode: a prompt injection, poisoned tool result, or leaked credential gives the agent **unlimited, permanent authority** over the entire balance, with revocation requiring key rotation. The alternative, a programmable smart account with a per-agent signing identity, is powerful but requires deploying and auditing a contract per user and still leaves the agent holding a signing identity.
+**You can't take back a spending decision you've already trusted.**
 
-There is a third option that requires **no smart-contract deployment and no agent-held private key**: pre-authorized transaction envelopes enforced by ledger consensus.
+Hand an AI agent your wallet key and one bad instruction, one poisoned tool result, or one stuck loop can spend everything. The agent has unlimited, permanent authority over your entire balance. The only way to revoke is key rotation — which stops all spending, everywhere.
 
-## The Solution: Cordon
-Cordon closes the missing middle with **sequence-fenced spending mandates** — a capability boundary the model cannot talk its way past:
+The alternate — a programmable smart account with per-agent signing identity — requires deploying and auditing a contract per user and still leaves the agent holding a signing identity.
 
-1. **ISSUE** — The owner creates a dedicated channel account C and pre-signs N payment envelopes: `tx.source = C`, `seq = S+i`, `timeBounds.maxTime = expiry`, `MemoHash(commitment_i)`, `Operation.payment({ source: payer, destination, amount })`, signed by both C and payer. The owner signs a canonical `Mandate` with an Ed25519 owner key.
-2. **Capability** — The agent receives ONLY `{ mode, mandate, envelopes }`. **Zero private keys.** It can submit an envelope as-is; it cannot change recipient, amount, asset, expiry, or mint new authority (any mutation invalidates the signatures).
-3. **Propose + policy gate + execute** — A local Ollama planner may *propose* an offer and slot through native two-phase tool calls, outside the security boundary. The host resolves every payment field from the signed mandate and the provider quote; a deterministic 11-step policy engine checks ordered conditions and releases one exact signed XDR envelope or returns a structured rejection. The engine never constructs or signs a transaction, and the model cannot invent a destination or amount.
-4. **Revoke** — One transaction containing `BumpSequence(bumpTo = S+N)` operations for the parent channel **and all child channels** fences the entire mandate tree atomically. Settlement of already-confirmed payments is immutable; unspent envelopes die instantly.
-5. **Reconcile & verify** — Every slot is classified `SETTLED | FENCED | EXPIRED | PENDING | ANOMALY` from Horizon. `npm run verify -- <receipt.json> --mandate <mandate.json> --auditor-key <hex> --owner-key <hex>` reconstructs the commitment hash and checks: receipt signature vs known signing identity (the receipt signer is disclosed as Cordon's service auditor key), MemoHash match, actual settlement, asset/destination/amount vs mandate, and on-chain revocation state. `MemoHash commits to a 32-byte hash and does not independently prove payment obeyed the mandate` — the full chain above is required.
+## The Solution: Outsmart the Problem
+**Cordon lets you delegate the purchase without surrendering control of the money.**
+
+You choose who can be paid, how much each time, how many purchases, and when it expires. The agent can only use what you approved — it cannot invent a new payment, change who gets paid, or change the amount. When you stop the window, unused permission dies onchain.
+
+## How You Use It
+1. **Set limits** — pick recipient, amount per purchase, total purchases, expiry
+2. **Let it buy** — your agent completes purchases within your limits
+3. **Stop the rest** — one click cancels every unused permission
+4. **Check the result** — verify payment and delivery on the public ledger
 
 ## Real-World Consequence
-A startup gives an AI agent a funded wallet keypair to pay for metered APIs. The agent is prompt-injected; within minutes the entire balance is drained. Cordon prevents this: the agent receives no key, only N pre-signed envelopes with fixed destinations and amounts, and every execution passes a deterministic policy gate. One on-chain transaction revokes all remaining authority instantly. No key rotation needed. No funds lost beyond the pre-approved budget.
+A startup gives an AI agent a funded wallet keypair to pay for metered APIs. The agent is prompt-injected; within minutes the entire balance is drained. Cordon prevents this: the agent receives no key, only pre-signed envelopes with fixed destinations and amounts, and every execution passes an ordered guard. One on-chain transaction revokes all remaining authority instantly. No key rotation needed. No funds lost beyond the pre-approved budget.
 
 ## Technical Architecture
-- **TypeScript + Node.js** — typed SDK, deterministic policy engine, independent verifier, CLI
-- **AI planner outside the security boundary** — local Ollama `llama3.2:latest` with Zod-validated native two-phase tool calls; proposes offer/slot only, never signs or sets payment fields; unavailability or invalid output becomes `AGENT_PROVIDER_UNAVAILABLE`, never a simulated purchase
+- **TypeScript + Node.js** — typed SDK, ordered policy guard, independent verifier, CLI
+- **AI planner outside the guard** — local Ollama `llama3.2:latest` with Zod-validated tool calls; proposes offer/slot only, never signs or sets payment fields; unavailability becomes `AGENT_PROVIDER_UNAVAILABLE`, never a simulated purchase
 - **Ledger substrate: Stellar testnet via Horizon** (Friendbot-funded demo accounts, no Soroban contract required)
 - **Ed25519 signatures** for mandate ownership and receipt auditing
-- **Canonical JSON + SHA-256** for deterministic commitment hashes
-- **11-step ordered policy engine** with stable error codes
+- **Canonical JSON + SHA-256** for commitment hashes
+- **11-step ordered policy guard** with stable error codes
 - **12 executed / 12 blocked live adversarial attacks** in the Security Lab; 1 honestly skipped (on-chain replay verified separately as `tx_bad_seq`)
 - **Typed SDK** and CLI verifier
 - **93 deterministic Vitest tests + 8 browser E2E tests** (fixture ledger, fully offline)
@@ -43,6 +45,16 @@ A startup gives an AI agent a funded wallet keypair to pay for metered APIs. The
 - **Judge guide:** [`JUDGES.md`](./JUDGES.md) — verify in 60 seconds
 - **Reproduction:** [`REPRODUCE.md`](./REPRODUCE.md) — `npm install && npm test && npm run proof`
 - **Live proof index:** [`PROOF_INDEX.md`](./PROOF_INDEX.md)
+
+## Technical Accuracy Notes (Verbatim User Corrections)
+
+**Correction 1:** OpenZeppelin gives an agent a restricted signing identity inside a programmable smart account. Cordon gives an agent pre-authorized transaction envelopes without giving it a signing identity.
+
+**Correction 2:** Sequence numbers belong to transaction source accounts; one source account submits one transaction per ledger; operations can have different source accounts; sequence ordering, all-or-nothing revocation, shared revocation window.
+
+**Correction 3:** MemoHash commits to a 32-byte hash and does not independently prove payment obeyed the mandate; verifier checks receipt signature vs known signing identity, MemoHash match, actual settlement, asset/destination/amount vs mandate, on-chain revocation state; receipt signer disclosed as Cordon service auditor key.
+
+**Correction 4:** Cordon combines sequence-fenced pre-authorization, keyless agent execution, on-chain revocation and independent payment reconciliation in one implementation.
 
 ## Sequence Limitations (Honest)
 Sequence numbers belong to transaction **source accounts**; a source account submits at most one transaction per ledger, while the payment operation inside an envelope can have a different operation source account. Consequently: (1) one channel's envelopes must be submitted in strict sequence order (`tx_bad_seq` on concurrent attempts); (2) `BumpSequence` revokes all or nothing — unspent slots at or below `bumpTo` die together; (3) cascade revocation requires a shared revocation window, otherwise parent and child channels are revoked independently.
@@ -57,10 +69,7 @@ See `REAL_VS_MOCKED.md`. Key honest notes:
 - Sequence limitations documented in `THREAT_MODEL.md` (sequence ordering, all-or-nothing revocation, shared revocation window)
 
 ## Rubric Mapping (Zyrelyx: 35/25/25/15)
-- **Technical Architecture & Engineering Depth (35%):** AI planner outside a deterministic 11-step policy gate, keyless capability envelopes, canonical receipts, independent verifier, atomic revocation, typed SDK, 93 unit + 8 browser E2E tests, live Stellar testnet settlement
+- **Technical Architecture & Engineering Depth (35%):** AI planner outside an ordered 11-step policy guard, keyless capability envelopes, canonical receipts, independent verifier, atomic revocation, typed SDK, 93 unit + 8 browser E2E tests, live Stellar testnet settlement
 - **Innovation & Originality (25%):** Sequence-fenced mandates — combines sequence-fenced pre-authorization, keyless agent execution, on-chain revocation and independent payment reconciliation in one implementation
 - **Real-World Utility & Scalability (25%):** Prevents prompt-injected agent fund drainage, bounded spend, instant revocation, no contract deployment per user
 - **Execution & Demo Clarity (15%):** Live web app, Security Lab, narrated video, judge 60-second guide
-
-## Differentiation vs. OpenZeppelin Agent Wallet
-OpenZeppelin gives an agent a restricted signing identity inside a programmable smart account. Cordon gives an agent pre-authorized transaction envelopes without giving it any signing identity — the agent cannot sign anything; it can only submit envelopes the owner already signed.

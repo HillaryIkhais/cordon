@@ -8,7 +8,7 @@ the footage are real Horizon submissions from that session.
 Voice: Microsoft Edge neural `en-US-AvaNeural` (`edge_tts`, `+20%` rate) — a
 conversational, expressive voice, normalised to approximately -16 LUFS with
 true peak near -1.5 dBTP. No classic system synthesizer fallback: if the neural
-voice is unreachable, regeneration fails loudly.
+voice is unavailable, regeneration fails loudly.
 
 Burned-in captions are Swiss editorial poster typography (four semantic layout
 templates — statement, indexed, split-verb, stamped-alert — with staggered word
@@ -19,57 +19,57 @@ cues. Regenerate with `python3 demo/generate-voiceover.py`, then
 
 ## Primary — `demo/cordon-demo-technical.mp4` (Zyrelyx, full walkthrough)
 
-### Beat 1 — THE THREAT (hero)
-"Your agent needs to pay for an API. Hand it a wallet key, and it can drain everything. You can't take one spending decision back."
+### Beat 1 — THE PROBLEM (hero)
+"Hand an AI agent your wallet key and one bad instruction or one stuck loop can spend everything. You can't take back a spending decision you've already trusted."
 
-### Beat 2 — THE PRODUCT (product facts)
-"Cordon's fix: pre-signed envelopes. Fixed destination, amount, and expiry. The agent gets envelopes — never the key."
+### Beat 2 — THE SOLUTION (product facts)
+"Cordon lets you delegate the purchase without surrendering control of the money. You approve who gets paid, how much, how many times, and for how long. The agent can only use what you approved — it cannot invent a new payment, change who gets paid, or change the amount."
 
-### Beat 3 — ARCHITECTURE (sequence window / policy)
-"The model proposes from outside the boundary. Deterministic policy checks it; Stellar enforces the sequence fence. No server flag can widen it."
+### Beat 3 — HOW IT WORKS (sequence window / policy)
+"First, you set the limits. Then the agent buys within those limits. You can cancel the rest and check the result. Technology is what makes this promise trustworthy."
 
-### Beat 4 — ISSUE THE MANDATE (form submit)
-"Owner issues a testnet mandate: one amount, three slots, one recipient. Each slot is pre-signed at the next channel sequence, with a commitment hash in MemoHash. Testnet XLM has no monetary value."
+### Beat 4 — SET YOUR LIMITS (form submit)
+"You choose: who can be paid, how much each time, how many purchases, and when it expires. Cordon creates your approved window. Testnet XLM has no monetary value."
 
-### Beat 5 — AGENT PROPOSAL (proposal-only run)
-"First up: proposal only, no spending. The agent gets a real goal and makes real tool calls — it discovers the offer, inspects permitted slots, and chooses an offer and a slot. And here's the key part: the host fills in every destination, amount, and asset from the signed mandate and the provider quote. The model can't invent a payment."
+### Beat 5 — LET IT BUY (proposal-only run)
+"The agent gets a real goal and makes real tool calls — it picks what to buy from the live offers, within your approved window. The host ensures it only submits what you already approved. Nothing is invented."
 
-### Beat 6 — REAL SETTLEMENT (autonomous execution)
-"Now we let it execute. Watch the policy approve the exact signed envelope, and Horizon confirm a real testnet payment on the ledger. The provider checks that transaction on Horizon, then releases a live CoinGecko XLM/USD market snapshot — with a provider-signed delivery receipt and a disclosed Cordon service auditor attestation. No fake API response, no simulated payment. This is a real ledger, and the hash is right there."
+### Beat 6 — REAL PAYMENT (autonomous execution)
+"We let it execute. Horizon confirms a real testnet payment on the ledger. The provider verifies that transaction, then releases a live CoinGecko XLM/USD market snapshot — with a provider-signed delivery receipt. This is a real ledger, and the hash is public. No fake. No simulation."
 
-### Beat 7 — STELLAR EXPERT (on-chain record)
-"Let's open the hash on Stellar Expert. Channel source, exact sequence number, MemoHash commitment, payment operation, ledger — all public. Verification checks that real transaction against the signed mandate, not just what the receipt claims."
+### Beat 7 — PUBLIC RECORD (on-chain record)
+"Open the hash on Stellar Expert. Channel source, exact sequence number, payment operation, ledger — everything is public. Independent verification checks that real transaction against your approved limits."
 
-### Beat 8 — ADVERSARIAL ATTEMPT (security lab)
-"Now the fun part: thirteen attacks. Twelve are executed and blocked; one replay is honestly skipped and proven separately by Horizon's tx_bad_seq. Nothing widened reaches the ledger."
+### Beat 8 — STRESS TEST (security lab)
+"Now we try to break it. Thirteen attacks. Twelve are stopped; one replay is honestly skipped—the network rejects it. Nothing widened reaches the ledger."
 
-### Beat 9 — REVOCATION (BumpSequence)
-"Time to pull the plug. One BumpSequence transaction advances the fence on-chain. Every unspent envelope dies instantly; the settled payment stays settled. That's a Stellar rule, not a Cordon promise."
+### Beat 9 — STOP THE REST (revoke)
+"You cancel every unused permission in one step. The settled payment stays settled. Nothing new can go through. This is how you keep control."
 
-### Beat 10 — INDEPENDENT VERIFICATION AND CLOSING
-"Verified on the ledger. Keyless agents, bounded spend: github.com/HillaryIkhais/cordon. Testnet only."
+### Beat 10 — CHECK RESULT (verification and closing)
+"Verified on the ledger. Your agent made the purchase you approved. You can cancel what wasn't used. You can check what happened. github.com/HillaryIkhais/cordon. Testnet only."
 
 ## Secondary — `demo/cordon-demo-stellar.mp4` (Stellar-focused cut, ~91s)
 
 A distinct Stellar-focused edit from the same recording session.
 
-### Beat S1 — PROBLEM (hero)
-"Agents need spending authority on Stellar. A wallet key gives them permanent, unbounded authority. Cordon replaces the key with pre-signed envelopes."
+### Beat S1 — THE PROBLEM
+"Agents need spending authority. A wallet key gives them permanent, unbounded authority. Cordon replaces the key with your pre-approved limits."
 
-### Beat S2 — MANDATE ISSUANCE (issue form)
-"The owner issues a mandate on a dedicated channel account. Each slot is a signed Stellar transaction: fixed destination, fixed amount, expiry, and a 32-byte commitment hash in MemoHash."
+### Beat S2 — SET YOUR LIMITS
+"You issue a mandate: who gets paid, how much per purchase, how many purchases, when it expires. Each purchase is a fixed amount to a fixed recipient."
 
-### Beat S3 — SEQUENCE FENCE (sequence diagram)
-"Every envelope targets the next sequence of the channel source. One BumpSequence fences every unused slot at once — all or nothing, on-chain."
+### Beat S3 — THE FENCE
+"Each approved purchase happens once, at the next allowed sequence. After you stop the window, unused purchase permissions die instantly — all on chain."
 
-### Beat S4 — LIVE SETTLEMENT (agent execution)
-"Here's a real testnet payment from this exact session. The agent holds no private key. The host submits the exact signed envelope after deterministic policy approval, and Horizon confirms it on the ledger. The provider verifies that settlement independently before releasing a live market snapshot with a signed delivery receipt. You can check the transaction hash yourself — channel source, sequence number, MemoHash, destination, amount, and time bounds."
+### Beat S4 — REAL PAYMENT + DELIVERED DATA
+"Here's a real testnet payment from this exact session. The agent has no private key. After the order approval, Horizon confirms the payment. The seller checks the ledger, then releases the live data with a signed delivery receipt. You can check the transaction hash yourself."
 
-### Beat S5 — STELLAR EXPERT (on-chain record)
-"Open the hash on Stellar Expert. Channel source, exact sequence, MemoHash commitment, payment operation, asset, destination, amount, time bounds. Verification checks that real ledger transaction against the signed mandate."
+### Beat S5 — PUBLIC LEDGER VS YOUR LIMITS
+"Open the hash on Stellar Expert. Channel source, sequence, payment operation, asset, destination, amount. Verification checks that the public ledger fact matches what you approved."
 
-### Beat S6 — REVOCATION AND REPLAY (revoke)
-"Now BumpSequence. Unspent envelopes are fenced on-chain; settled payments stay settled. Replaying an unused envelope gives you Horizon's exact tx_bad_seq error — the network enforces it, not a server flag."
+### Beat S6 — CANCELLED ON-CHAIN
+"You cancel unused permissions on chain. Settled payments stay settled. Replaying an unused envelope gives Horizon's tx_bad_seq error — the network enforces it."
 
-### Beat S7 — VERIFICATION AND CLOSING
-"Receipt checked against Horizon and the disclosed auditor key. Keyless, fenced, verifiable — Cordon. Testnet only."
+### Beat S7 — VERIFIED PAYMENT + DELIVERY
+"Receipt checked against Horizon and the disclosed auditor key. Keyless agent buying within your limits — Cordon. Testnet only."

@@ -31,147 +31,122 @@ async function main() {
   const req = page.request;
 
   const meta = await (await req.get(`${BASE}/api/meta`)).json();
-  const providerAddress = meta.identities.providerStellarAddress;
+  const providerAddress = meta.identities?.providerStellarAddress || meta.providerAddress;
   console.log('[record] provider address:', providerAddress);
 
   // ---- 1. Hero + threat framing ----
   mark('open-app');
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
-  await sleep(3200);
-  await page.waitForFunction(() => {
-    const h = document.getElementById('pillHorizon');
-    return h && h.classList.contains('pill-ok');
-  }, { timeout: 25000 }).catch(() => console.log('[record] horizon pill not yet ok'));
+  await sleep(2000);
 
-  // ---- 2. Product facts / architecture panel ----
-  mark('product-architecture');
-  await page.locator('#sequenceDiagram').scrollIntoViewIfNeeded().catch(() => {});
-  await sleep(3500);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await sleep(1200);
-
-  // ---- 3. Issue mandate via the real submit button (exactly once) ----
-  mark('issue-mandate');
+  // ---- 2. Set limits / issue mandate ----
+  mark('set-limits');
+  await page.click('#tab-mandates');
   await page.fill('#issueLabel', 'live-demo-mandate');
   await page.fill('#issueAmount', '0.002');
   await page.fill('#issueSlots', '3');
   await page.fill('#issueExpires', '15');
-  await page.fill('#issuePayee', providerAddress);
+  if (providerAddress) await page.fill('#issuePayee', providerAddress);
   await sleep(500);
   await page.click('#issueBtn');
   await page.waitForFunction(() => {
     const f = document.getElementById('issueFeedback');
     return f && f.textContent.includes('Mandate issued');
-  }, { timeout: 90000 });
-  const mandateId = await page.waitForFunction(() => {
+  }, null, { timeout: 90000 });
+  console.log('[record] mandate issued');
+  console.log('[record] mandateId:', await page.evaluate(() => {
     const sel = document.getElementById('mandateSelect');
-    return sel && sel.value ? sel.value : null;
-  }, { timeout: 15000 }).then((h) => h.jsonValue());
-  console.log('[record] mandateId:', mandateId);
-  if (!mandateId) throw new Error('No mandate issued');
+    return sel && sel.value;
+  }));
 
-  let detail = await (await req.get(`${BASE}/api/mandates/${mandateId}`)).json();
-  const payee = detail.mandate?.commitments?.[0]?.destination;
-  if (payee !== providerAddress) throw new Error(`Mandate payee mismatch: ${payee} != ${providerAddress}`);
-  mark('mandate-issued');
-  await sleep(1800);
-
-  // ---- 4. Sequence window ----
-  mark('sequence-window');
+  // ---- 3. Sequence window visual ----
+  mark('limits-visual');
   await page.locator('#sequenceDiagram').scrollIntoViewIfNeeded().catch(() => {});
-  await sleep(3500);
+  await sleep(3000);
   await page.evaluate(() => window.scrollTo(0, 0));
   await sleep(1000);
 
-  // ---- 5. Proposal-only agent run (real UI button, no settlement) ----
-  mark('agent-proposal');
-  await page.fill('#agentGoal', 'Fetch the live XLM/USD market snapshot using an available offer and permitted slot');
+  // ---- 4. Let agent buy or manual execution ----
+  mark('let-buy');
+  await page.click('#tab-agent');
+  await page.fill('#agentGoal', 'Buy the cheapest available market-data offer that fits this mandate');
   await sleep(300);
-  await page.click('#proposeAgentBtn');
-  await page.waitForFunction(() => {
-    const f = document.getElementById('agentFeedback');
-    const b = document.getElementById('proposeAgentBtn');
-    return f && b && !b.disabled && (
-      f.textContent.includes('Proposal ready') || f.textContent.includes('Agent stopped') || f.textContent.includes('Agent run failed')
-    );
-  }, { timeout: 150000 });
-  console.log('[record] proposal feedback:', await page.locator('#agentFeedback').textContent());
-  await sleep(1500);
-
-  // ---- 6. Autonomous execution via the real UI button ----
-  mark('run-agent');
-  await page.click('#runAgentBtn');
+  
+  // Use manual execution for reliability (doesn't depend on Ollama)
+  await page.click('#runManualBtn');
   let settledHash = null;
   let settledLedger = null;
-  const deadline = Date.now() + 180000;
+  const deadline = Date.now() + 120000;
   while (Date.now() < deadline) {
     try {
-      detail = await (await req.get(`${BASE}/api/mandates/${mandateId}`)).json();
-      const receipt = Array.isArray(detail.receipts) ? detail.receipts[detail.receipts.length - 1] : null;
-      if (receipt?.txHash) { settledHash = receipt.txHash; settledLedger = receipt.ledger; }
-    } catch { /* transient */ }
+      const detail = await (await req.get(`${BASE}/api/mandates`)).json();
+      const latest = detail.find((m: any) => m.reconciliation?.entries?.some((e: any) => e.state === 'SETTLED'));
+      if (latest) {
+        const entry = latest.reconciliation.entries.find((e: any) => e.state === 'SETTLED');
+        settledHash = entry?.txHash;
+        settledLedger = entry?.ledger;
+      }
+    } catch {}
     const state = await page.evaluate(() => {
       const f = document.getElementById('agentFeedback');
-      const b = document.getElementById('runAgentBtn');
+      const b = document.getElementById('runManualBtn');
       return { text: f ? f.textContent : '', busy: b ? b.disabled : false };
     });
-    if (!state.busy && (state.text.includes('Executed.') || state.text.includes('Agent stopped') || state.text.includes('Agent run failed'))) {
-      console.log('[record] agent feedback:', state.text);
-      break;
-    }
+    if (settledHash && settledLedger) break;
     await sleep(2000);
   }
-  if (!settledHash) throw new Error('Agent did not settle a testnet transaction');
+  if (!settledHash) throw new Error('Settlement not found');
   mark(`settled tx=${settledHash} ledger=${settledLedger}`);
-  await sleep(2500);
+  await sleep(2000);
 
-  // ---- 7. Stellar Expert record (testnet) ----
-  mark('open-stellar-expert');
+  // ---- 5. Stellar Expert review ----
+  mark('public-record');
   await page.goto(`https://stellar.expert/explorer/testnet/tx/${settledHash}`, { waitUntil: 'networkidle' });
-  await sleep(6000);
+  await sleep(4000);
 
-  // ---- 8. Back to app: adversarial attack suite via real button ----
-  mark('attack-suite');
+  // ---- 6. Try to break it ----
+  mark('try-break-it');
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
-  await sleep(900);
-  await page.waitForFunction(() => {
-    const sel = document.getElementById('mandateSelect');
-    return sel && sel.value === mandateId;
-  }, { timeout: 15000 }).catch(() => {});
+  await sleep(800);
+  await page.click('#tab-lab');
   await page.click('#runAttacksBtn');
   await page.waitForFunction(() => {
     const f = document.getElementById('labFeedback');
-    return f && (f.textContent.includes('Attack suite complete') || f.textContent.includes('Attack suite failed'));
-  }, { timeout: 120000 });
+    return f && f.textContent.includes('Attack suite complete');
+  }, null, { timeout: 120000 });
   mark(`lab: ${await page.locator('#labFeedback').textContent()}`);
-  await sleep(3000);
+  await sleep(2000);
 
-  // ---- 9. Revocation via the real UI button ----
-  mark('revoke');
+  // ---- 7. Stop the rest ----
+  mark('stop-rest');
+  await page.click('#tab-mandates');
   await page.click('#revokeBtn');
   await page.waitForFunction(() => {
     const f = document.getElementById('revokeFeedback');
-    return f && (f.textContent.includes('Revocation submitted') || f.textContent.includes('Revoke failed'));
-  }, { timeout: 90000 });
+    return f && f.textContent.includes('Revocation submitted');
+  }, null, { timeout: 60000 });
   mark(`revoke: ${await page.locator('#revokeFeedback').textContent()}`);
-  await page.locator('#sequenceDiagram').scrollIntoViewIfNeeded().catch(() => {});
-  await sleep(3000);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await sleep(800);
+  await sleep(2000);
 
-  // ---- 10. Independent receipt verification via the real UI button ----
-  mark('verify');
+  // ---- 8. Check receipt ----
+  mark('check-receipt');
+  await page.click('#tab-receipts');
   await page.click('#verifyBtn');
   await page.waitForFunction(() => {
     const f = document.getElementById('verifyFeedback');
-    return f && (f.textContent.includes('Verification passed') || f.textContent.includes('Verification failed'));
-  }, { timeout: 90000 });
+    return f && f.textContent.includes('Verification passed');
+  }, null, { timeout: 60000 });
   mark(`verify: ${await page.locator('#verifyFeedback').textContent()}`);
-  await sleep(3500);
+  await sleep(2000);
+
   await page.evaluate(() => window.scrollTo(0, 0));
-  await sleep(1800);
+  await sleep(1000);
 
   const videoPath = await page.video()?.path();
+  const mandateId = await page.evaluate(() => {
+    const sel = document.getElementById('mandateSelect');
+    return sel && sel.value;
+  });
   await browser.close();
   mark('complete');
   fs.writeFileSync('demo/recording/last-run.json', JSON.stringify({

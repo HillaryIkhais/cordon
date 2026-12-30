@@ -54,6 +54,34 @@ async function gotoApp(page: Page) {
   return { consoleErrors, pageErrors };
 }
 
+async function goToView(page: Page, view: 'overview' | 'mandates' | 'agent' | 'lab' | 'receipts') {
+  await page.locator(`#tab-${view}`).click();
+  await expect(page.locator(`#view-${view}`)).toBeVisible();
+  await expect(page.locator(`#tab-${view}`)).toHaveAttribute('aria-selected', 'true');
+}
+
+test('multi-view navigation isolates views and supports deep links', async ({ page }) => {
+  const { pageErrors } = await gotoApp(page);
+  await expect(page.locator('#view-overview')).toBeVisible();
+  await expect(page.locator('#hero-headline')).toContainText(/KEEP YOUR MONEY/i);
+
+  for (const view of ['mandates', 'agent', 'lab', 'receipts'] as const) {
+    await goToView(page, view);
+    const visibleViews = await page.locator('section.view:visible').count();
+    expect(visibleViews, `only one view should be visible after opening ${view}`).toBe(1);
+    expect(page.url()).toContain(`#${view}`);
+  }
+
+  await goToView(page, 'overview');
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#view-overview')).toBeVisible();
+
+  await page.goto('/#lab', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('#view-lab')).toBeVisible();
+  await expect(page.locator('#runAttacksBtn')).toBeVisible();
+  expect(pageErrors, `page errors: ${pageErrors.join('\n')}`).toEqual([]);
+});
+
 test('health endpoint reports fixture mode and ready store', async ({ request }) => {
   const res = await request.get('/api/health');
   expect(res.ok()).toBeTruthy();
@@ -83,29 +111,19 @@ test('home page loads and exposes core Cordon concepts', async ({ page }) => {
 
 test('mandate creation works via UI or API and is displayed', async ({ page, request }) => {
   const { pageErrors } = await gotoApp(page);
+  await goToView(page, 'mandates');
 
-  // Prefer UI flow if the redesigned UI exposes recognizable controls; otherwise
-  // create via API and verify the UI can display it. This keeps the test stable
-  // across the concurrent UI redesign.
-  const issueButton = page.getByRole('button', { name: /issue|create.*mandate|new.*mandate/i }).first();
-  const amountInput = page.locator('input[name="amount"], input[placeholder*="amount" i], input[aria-label*="amount" i]').first();
+  // Drive the real mandate issuance form in the Mandates view.
+  const issueButton = page.locator('#view-mandates').getByRole('button', { name: /Approve|Issue/i }).first();
+  const amountInput = page.locator('#issueAmount');
   const canUseUi = (await issueButton.count()) > 0 && (await amountInput.count()) > 0;
 
   let mandateId: string | undefined;
 
   if (canUseUi) {
-    // Best-effort UI flow (defensive; field names may differ).
     await amountInput.fill('1');
-    // Fill a destination/payee if present.
-    const destInput = page.locator('input[name="destination"], input[name="payee"], input[placeholder*="destination" i], input[placeholder*="payee" i], input[aria-label*="destination" i]').first();
-    if (await destInput.count()) {
-      // Use a valid-looking Stellar address placeholder only if the field accepts it;
-      // fixture mode may also accept generated defaults. Leave empty if not required.
-    }
     await issueButton.click();
-    // Look for a mandate id/hash-like token or a success indicator.
-    const success = page.getByText(/mandate|issued|created|active/i).first();
-    await expect(success).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator('#issueFeedback')).toContainText(/Mandate issued|Approval created/i, { timeout: 15_000 });
   } else {
     // Stable API-backed creation (fixture mode, no network funding).
     const create = await request.post('/api/mandates', {
@@ -135,8 +153,8 @@ test('mandate creation works via UI or API and is displayed', async ({ page, req
     /mandate/i.test(bodyText);
   expect(showsMandate, 'UI should display a mandate after creation').toBeTruthy();
 
-  // Also confirm the mandate is visible via the session-scoped list API.
-  const list = await request.get('/api/mandates');
+  // Also confirm the mandate is visible via the browser session's list API.
+  const list = await page.request.get('/api/mandates');
   expect(list.ok()).toBeTruthy();
   const mandates = await list.json();
   expect(Array.isArray(mandates)).toBe(true);
@@ -173,6 +191,7 @@ test('policy rejection is surfaced for an invalid execution request', async ({ p
 
   // If the UI has an execute control, try to trigger a visible rejection too.
   await page.reload({ waitUntil: 'domcontentloaded' });
+  await goToView(page, 'agent');
   const execButton = page.getByRole('button', { name: /execute|spend|pay|run/i }).first();
   if (await execButton.count()) {
     // Don't force a flaky click sequence against unknown UI; the API assertion above
@@ -203,14 +222,10 @@ test('security lab / attack surface is reachable', async ({ page, request }) => 
   // Defensive: report shape may evolve, but it should be an object with meaningful content.
   expect(report && typeof report).toBe('object');
 
-  // UI should expose a Security Lab / attack concept somewhere.
-  const securityLabSignal = page.getByText(/security lab|attack|threat|adversar/i).first();
-  if (await securityLabSignal.count()) {
-    await expect(securityLabSignal).toBeVisible();
-  } else {
-    // Fallback: page at least renders without errors; API smoke above passed.
-    await expect(page.locator('body')).toContainText(/Cordon/i);
-  }
+  // UI should expose the Security Lab view and its attack suite.
+  await goToView(page, 'lab');
+  await expect(page.locator('#runAttacksBtn')).toBeVisible();
+  await expect(page.locator('#view-lab')).toContainText(/attack|adversar/i);
 
   expect(pageErrors, `page errors: ${pageErrors.join('\n')}`).toEqual([]);
 });
@@ -254,8 +269,9 @@ test('receipts are verifiable via API and verify UI is present', async ({ page, 
     expect(receipts.ok()).toBeTruthy();
   }
 
-  // UI should expose verification affordance.
-  await expect(page.getByRole('button', { name: /verify/i }).first()).toBeVisible();
+  // UI should expose verification affordance in the Proof & Delivery view.
+  await goToView(page, 'receipts');
+  await expect(page.locator('#verifyBtn')).toBeVisible();
 });
 
 test('revocation works via API and revocation UI is present', async ({ page, request }) => {
@@ -292,9 +308,10 @@ test('revocation works via API and revocation UI is present', async ({ page, req
     expect(execBody.ok).toBe(false);
   }
 
-  // UI should expose revoke control/label.
+  // UI should expose revoke control/label in the Mandates view.
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('button', { name: /revoke/i }).first()).toBeVisible();
+  await goToView(page, 'mandates');
+  await expect(page.locator('#revokeBtn')).toBeVisible();
 });
 
 test('mobile viewport has no horizontal overflow and no console errors', async ({ browser }) => {
@@ -305,7 +322,11 @@ test('mobile viewport has no horizontal overflow and no console errors', async (
   await expect(page.locator('body')).toContainText(/Cordon/i);
   await expectNoHorizontalOverflow(page);
 
-  // A small interaction pass: scroll a bit and ensure layout stays stable.
+  // A small interaction pass: cycle every view and ensure layout stays stable.
+  for (const view of ['mandates', 'agent', 'lab', 'receipts', 'overview'] as const) {
+    await goToView(page, view);
+    await expectNoHorizontalOverflow(page);
+  }
   await page.mouse.wheel(0, 400);
   await page.waitForTimeout(100);
   await expectNoHorizontalOverflow(page);

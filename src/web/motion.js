@@ -1,5 +1,5 @@
 /* ============================================================
-   CORDON — deterministic motion-graphics engine (seek(t))
+   CORDON — time-based motion-graphics engine (seek(t))
    Pure function of t in [0, 10): no accumulated state, no
    randomness, frame-identical on every replay.
    Also drives the live ticker from /api/meta and scroll reveals.
@@ -67,7 +67,7 @@ function startMotionStage() {
       el.setAttribute('transform', `translate(${((1 - p) * -34).toFixed(2)} 0)`);
     });
 
-    // 1.4 - 3.3 : gate + agent appear, S+1 slides toward the policy gate
+    // 1.4 - 3.3 : guard + agent appear, S+1 slides toward the ordered guard
     const gateIn = easeOut(phase(s, 1.25, 1.85));
     const agentIn = easeOut(phase(s, 1.45, 2.05));
     if (parts.gate) {
@@ -106,7 +106,7 @@ function startMotionStage() {
     const settled = easeOut(phase(s, 3.3, 4.1));
     if (parts.env1) {
       const rect = parts.env1.querySelector('rect');
-      if (rect) rect.setAttribute('fill', settled > 0.5 ? '#5c7aff' : '#f4f1e7');
+      if (rect) rect.setAttribute('fill', settled > 0.5 ? '#ffb76b' : '#f4f1e7');
       const label = parts.env1.querySelector('text:nth-of-type(3)');
       if (label) label.textContent = settled > 0.5 ? 'SETTLED · HORIZON ✓' : 'OWNER + PAYER SIGNATURE';
     }
@@ -143,7 +143,7 @@ function startMotionStage() {
     // Stage foot step highlight
     const step = s < 1.9 ? 0 : s < 3.3 ? 1 : s < 5.0 ? 2 : s < 8.9 ? 3 : 0;
     footSteps.forEach((el, i) => {
-      el.style.color = i === step ? '#5c7aff' : '#8b928e';
+      el.style.color = i === step ? '#ffb76b' : '#8b928e';
       el.style.textDecoration = i === step ? 'underline' : 'none';
       el.style.textUnderlineOffset = '4px';
     });
@@ -170,10 +170,10 @@ async function startTicker() {
   const track = document.getElementById('tickerTrack');
   if (!track) return;
   const facts = [
-    'CORDON · SPEND AUTHORITY WITHOUT A SIGNING IDENTITY',
+    'CORDON · DELEGATE THE PURCHASE · KEEP CONTROL',
     'STELLAR TESTNET · NO MONETARY VALUE',
-    'SEQUENCE-FENCED PRE-AUTHORIZATION',
-    'ON-CHAIN REVOCATION VIA BUMPSEQUENCE',
+    'FIXED AMOUNT · FIXED RECIPIENT · NO KEY',
+    'ONE-STEP CANCELLATION',
   ];
   try {
     const res = await fetch('/api/meta');
@@ -184,7 +184,7 @@ async function startTicker() {
       if (meta?.agentProvider) {
         facts.push(`AGENT: ${meta.agentProvider.kind}/${meta.agentProvider.model} · ${meta.agentProvider.available ? 'LOCAL DEMO' : 'UNAVAILABLE'}`);
       }
-      if (Array.isArray(meta?.policyOrder)) facts.push(`${meta.policyOrder.length} DETERMINISTIC POLICY CHECKS`);
+      if (Array.isArray(meta?.policyOrder)) facts.push(`${meta.policyOrder.length} ORDERED GUARDS`);
       const proof = meta?.proof;
       if (proof) {
         const n = Array.isArray(proof.settlements) ? proof.settlements.length : 0;

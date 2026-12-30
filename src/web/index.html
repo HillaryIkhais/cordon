@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <meta name="description" content="Cordon gives autonomous AI agents bounded spending authority without handing them a wallet key or signing identity.">
-  <title>Cordon — Spend authority without handing over a key</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111214'/%3E%3Crect x='4' y='4' width='24' height='24' fill='%232447ff'/%3E%3Crect x='8' y='8' width='16' height='8' fill='%23f2ede1'/%3E%3Cpath d='M10 20h12v4H10z' fill='%23111214'/%3E%3C/svg%3E">
+  <meta name="description" content="Let your AI agent pay for what you approve, without handing it your wallet key or unlimited spending authority.">
+  <title>Cordon — Let your agent pay. Keep control of your money.</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111214'/%3E%3Crect x='4' y='4' width='24' height='24' fill='%23f2a03d'/%3E%3Crect x='8' y='8' width='16' height='8' fill='%23f2ede1'/%3E%3Cpath d='M10 20h12v4H10z' fill='%23111214'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -24,7 +24,7 @@
         </div>
         <div class="brand-name">
           <span class="wordmark">CORDON</span>
-          <span class="wordmark-sub">AI AGENT SPENDING BOUNDARY</span>
+          <span class="wordmark-sub">AI AGENT PAYMENTS, UNDER YOUR CONTROL</span>
         </div>
       </div>
       <div class="topbar-right">
@@ -51,37 +51,63 @@
       </div>
     </div>
 
+    <!-- PRIMARY VIEW NAVIGATION -->
+    <nav class="app-nav" aria-label="Primary views">
+      <div class="nav-tabs" role="tablist" aria-label="Cordon workspace views">
+        <button type="button" class="nav-tab is-active" role="tab" id="tab-overview" data-view="overview" aria-controls="view-overview" aria-selected="true">
+          <span class="nav-num" aria-hidden="true">00</span><span class="nav-label">Overview</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" id="tab-mandates" data-view="mandates" aria-controls="view-mandates" aria-selected="false" tabindex="-1">
+          <span class="nav-num" aria-hidden="true">01</span><span class="nav-label">Set limits</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" id="tab-agent" data-view="agent" aria-controls="view-agent" aria-selected="false" tabindex="-1">
+          <span class="nav-num" aria-hidden="true">02</span><span class="nav-label">Let it buy</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" id="tab-lab" data-view="lab" aria-controls="view-lab" aria-selected="false" tabindex="-1">
+          <span class="nav-num" aria-hidden="true">03</span><span class="nav-label">Test limits</span>
+        </button>
+        <button type="button" class="nav-tab" role="tab" id="tab-receipts" data-view="receipts" aria-controls="view-receipts" aria-selected="false" tabindex="-1">
+          <span class="nav-num" aria-hidden="true">04</span><span class="nav-label">Check receipt</span>
+        </button>
+      </div>
+      <div class="nav-caption" aria-hidden="true"><span class="nav-caption-mark"></span>DELEGATE THE PURCHASE · KEEP CONTROL</div>
+    </nav>
+
+    <main id="main" class="main" tabindex="-1">
+    <!-- VIEW 00: OVERVIEW -->
+    <section class="view view-overview is-active" id="view-overview" data-view="overview" role="tabpanel" aria-labelledby="tab-overview">
     <!-- HERO -->
     <section class="hero" aria-labelledby="hero-headline">
       <div class="hero-copy">
         <p class="eyebrow">
           <span class="eyebrow-line" aria-hidden="true"></span>
-          <span>AI AGENT SECURITY / BOUNDED SPEND AUTHORITY</span>
+          <span>THE PROBLEM WITH AI AGENTS THAT CAN PAY</span>
         </p>
         <h1 id="hero-headline" class="hero-title">
-          <span class="kinetic-line"><span class="hero-title-line">SPEND</span></span>
-          <span class="kinetic-line"><span class="hero-title-line">AUTHORITY</span></span>
-          <span class="kinetic-line"><span class="hero-title-line hero-title-line-accent">WITHOUT A KEY.</span></span>
+          <span class="kinetic-line"><span class="hero-title-line">LET YOUR AGENT</span></span>
+          <span class="kinetic-line"><span class="hero-title-line">PAY FOR THINGS.</span></span>
+          <span class="kinetic-line"><span class="hero-title-line hero-title-line-accent">KEEP YOUR MONEY.</span></span>
         </h1>
         <p class="hero-lead">
-          Cordon gives autonomous AI agents a finite set of pre-authorized payment envelopes.
-          The model never holds a wallet key or signing identity — it can only submit what the
-          owner already signed. A deterministic policy gate and ledger-enforced sequence limits
-          make every spending decision bounded and revocable.
+          Hand an AI agent your wallet key and one bad prompt or one stuck loop can spend
+          everything. <strong>Cordon lets you delegate the purchase without surrendering
+          control of the money.</strong> You choose what it may buy, how much, and for how
+          long. The agent can only use the payments you approved — it cannot invent new ones,
+          change who gets paid, or keep spending after you stop it.
         </p>
-        <div class="hero-facts" aria-label="Product facts">
-          <div class="fact"><span class="fact-icon" aria-hidden="true">Ø</span><span class="fact-label">NO AGENT PRIVATE KEYS</span></div>
-          <div class="fact"><span class="fact-icon" aria-hidden="true">11</span><span class="fact-label">DETERMINISTIC POLICY GATE</span></div>
-          <div class="fact"><span class="fact-icon" aria-hidden="true">S+N</span><span class="fact-label">SEQUENCE-FENCED</span></div>
-          <div class="fact"><span class="fact-icon" aria-hidden="true">⚡</span><span class="fact-label">INSTANT REVOCATION</span></div>
+        <div class="hero-facts" aria-label="What you get">
+          <div class="fact"><span class="fact-icon" aria-hidden="true">✓</span><span class="fact-label">YOU SET WHAT IT CAN BUY</span></div>
+          <div class="fact"><span class="fact-icon" aria-hidden="true">Ø</span><span class="fact-label">NO WALLET KEY FOR THE AGENT</span></div>
+          <div class="fact"><span class="fact-icon" aria-hidden="true">×</span><span class="fact-label">STOP UNUSED PAYMENTS ANYTIME</span></div>
+          <div class="fact"><span class="fact-icon" aria-hidden="true">↗</span><span class="fact-label">CHECK WHAT WAS PAID &amp; DELIVERED</span></div>
         </div>
       </div>
 
       <div class="hero-aside">
-        <!-- MOTION GRAPHICS STAGE: deterministic seek(t) engine in motion.js -->
-        <div class="motion-stage" id="motionStage" aria-label="Animated diagram: owner pre-signs a finite sequence of envelopes, an agent without keys submits one through the policy gate, then BumpSequence fences unspent slots">
+        <!-- MOTION GRAPHICS STAGE: time-based seek(t) engine in motion.js -->
+        <div class="motion-stage" id="motionStage" aria-label="Animated diagram: you set spending limits, your agent buys within them without a wallet key, you cancel what is unused, and you check the receipt">
           <div class="motion-stage-bar">
-            <span class="motion-stage-tag">FIG 01 / POLICY FENCE</span>
+            <span class="motion-stage-tag">FIG 01 / YOUR SPENDING LIMITS</span>
             <span class="motion-stage-clock mono" id="motionClock">00.0s</span>
           </div>
           <svg class="motion-svg" id="motionSvg" viewBox="0 0 640 400" role="img" aria-hidden="true">
@@ -101,17 +127,17 @@
             <g stroke="#4a504e" stroke-width="1.5">
               <path d="M16 16h18M16 16v18M624 16h-18M624 16v18M16 384h18M16 384v-18M624 384h-18M624 384v-18"/>
             </g>
-            <text x="28" y="38" fill="#7b817e" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="1.5">OWNER SIGNING DOMAIN</text>
-            <text x="430" y="38" fill="#7b817e" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="1.5">CONSENSUS DOMAIN</text>
+            <text x="28" y="38" fill="#7b817e" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="1.5">YOUR APPROVAL</text>
+            <text x="430" y="38" fill="#7b817e" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="1.5">PUBLIC RECORD</text>
 
             <!-- OWNER VAULT -->
             <g data-m="owner">
               <rect x="28" y="62" width="144" height="98" fill="#f2ede1" stroke="#111214" stroke-width="3"/>
-              <rect x="35" y="69" width="144" height="98" fill="none" stroke="#5c7aff" stroke-width="2"/>
-              <text x="42" y="88" fill="#111214" font-family="Archivo Black, sans-serif" font-size="13">OWNER</text>
+              <rect x="35" y="69" width="144" height="98" fill="none" stroke="#ffb76b" stroke-width="2"/>
+              <text x="42" y="88" fill="#111214" font-family="Archivo Black, sans-serif" font-size="13">YOU</text>
               <rect x="42" y="100" width="112" height="2" fill="#111214"/>
-              <text x="42" y="122" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="10">signs N envelopes</text>
-              <text x="42" y="139" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="10">seq S+1 ... S+N</text>
+              <text x="42" y="122" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="10">set who, how much,</text>
+              <text x="42" y="139" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="10">how many, how long</text>
               <g transform="translate(132,120)" stroke="#111214" stroke-width="2.5" fill="none">
                 <circle cx="0" cy="0" r="11"/><path d="M11 0h20M25 0v8M32 0v6"/>
               </g>
@@ -120,79 +146,79 @@
             <!-- ENVELOPE RACK -->
             <g data-m="rack">
               <rect x="208" y="58" width="224" height="280" fill="#191b1f" stroke="#f2ede1" stroke-width="3"/>
-              <rect x="216" y="66" width="224" height="280" fill="none" stroke="#5c7aff" stroke-width="2" opacity="0.7"/>
-              <text x="224" y="86" fill="#5c7aff" font-family="Archivo Black, sans-serif" font-size="12">CHANNEL C</text>
-              <text x="224" y="102" fill="#9ba19e" font-family="IBM Plex Mono, monospace" font-size="9">PRE-SIGNED XDR · NO KEYS INSIDE</text>
+              <rect x="216" y="66" width="224" height="280" fill="none" stroke="#ffb76b" stroke-width="2" opacity="0.7"/>
+              <text x="224" y="86" fill="#ffb76b" font-family="Archivo Black, sans-serif" font-size="12">APPROVED PAYMENTS</text>
+              <text x="224" y="102" fill="#9ba19e" font-family="IBM Plex Mono, monospace" font-size="9">FIXED AMOUNT · FIXED RECIPIENT · NO KEY</text>
               <line x1="224" y1="112" x2="416" y2="112" stroke="#4a504e" stroke-width="2"/>
             </g>
 
             <!-- THREE ENVELOPE CARDS -->
             <g data-m="env1">
               <rect x="226" y="130" width="180" height="46" fill="#f2ede1" stroke="#111214" stroke-width="3"/>
-              <rect x="232" y="136" width="180" height="46" fill="none" stroke="#5c7aff" stroke-width="1.5"/>
+              <rect x="232" y="136" width="180" height="46" fill="none" stroke="#ffb76b" stroke-width="1.5"/>
               <text x="238" y="152" fill="#111214" font-family="Archivo Black, sans-serif" font-size="11">S+1</text>
-              <text x="286" y="152" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="9">MEMOHASH · maxTime</text>
-              <text x="238" y="168" fill="#555c59" font-family="IBM Plex Mono, monospace" font-size="9">OWNER + PAYER SIGNATURE</text>
+              <text x="286" y="152" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="9">FIXED AMOUNT · EXPIRES</text>
+              <text x="238" y="168" fill="#555c59" font-family="IBM Plex Mono, monospace" font-size="9">ONLY WHAT YOU APPROVED</text>
             </g>
             <g data-m="env2">
               <rect x="226" y="190" width="180" height="46" fill="#f2ede1" stroke="#111214" stroke-width="3"/>
-              <rect x="232" y="196" width="180" height="46" fill="none" stroke="#5c7aff" stroke-width="1.5"/>
+              <rect x="232" y="196" width="180" height="46" fill="none" stroke="#ffb76b" stroke-width="1.5"/>
               <text x="238" y="212" fill="#111214" font-family="Archivo Black, sans-serif" font-size="11">S+2</text>
-              <text x="286" y="212" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="9">MEMOHASH · maxTime</text>
-              <text x="238" y="228" fill="#555c59" font-family="IBM Plex Mono, monospace" font-size="9">OWNER + PAYER SIGNATURE</text>
+              <text x="286" y="212" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="9">FIXED AMOUNT · EXPIRES</text>
+              <text x="238" y="228" fill="#555c59" font-family="IBM Plex Mono, monospace" font-size="9">ONLY WHAT YOU APPROVED</text>
             </g>
             <g data-m="env3">
               <rect x="226" y="250" width="180" height="46" fill="#f2ede1" stroke="#111214" stroke-width="3"/>
-              <rect x="232" y="256" width="180" height="46" fill="none" stroke="#5c7aff" stroke-width="1.5"/>
+              <rect x="232" y="256" width="180" height="46" fill="none" stroke="#ffb76b" stroke-width="1.5"/>
               <text x="238" y="272" fill="#111214" font-family="Archivo Black, sans-serif" font-size="11">S+3</text>
-              <text x="286" y="272" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="9">MEMOHASH · maxTime</text>
-              <text x="238" y="288" fill="#555c59" font-family="IBM Plex Mono, monospace" font-size="9">OWNER + PAYER SIGNATURE</text>
+              <text x="286" y="272" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="9">FIXED AMOUNT · EXPIRES</text>
+              <text x="238" y="288" fill="#555c59" font-family="IBM Plex Mono, monospace" font-size="9">ONLY WHAT YOU APPROVED</text>
             </g>
 
-            <!-- POLICY GATE + BEAM -->
-            <path data-m="beam" d="M406 153 H468" stroke="#5c7aff" stroke-width="4" stroke-dasharray="9 6" fill="none"/>
+            <!-- ORDERED GUARD + BEAM -->
+            <path data-m="beam" d="M406 153 H468" stroke="#ffb76b" stroke-width="4" stroke-dasharray="9 6" fill="none"/>
             <g data-m="gate">
-              <rect x="456" y="112" width="156" height="82" fill="#2447ff" stroke="#111214" stroke-width="2"/>
-              <text x="468" y="134" fill="#f2ede1" font-family="Archivo Black, sans-serif" font-size="12">POLICY GATE</text>
-              <text x="468" y="152" fill="#f2ede1" font-family="IBM Plex Mono, monospace" font-size="9">11 ORDERED CHECKS</text>
-              <text x="468" y="168" fill="#f2ede1" font-family="IBM Plex Mono, monospace" font-size="9">RELEASES EXACT XDR</text>
-              <text x="468" y="184" fill="#f2ede1" font-family="IBM Plex Mono, monospace" font-size="9">NEVER CONSTRUCTS TX</text>
+              <rect x="456" y="112" width="156" height="82" fill="#f2a03d" stroke="#111214" stroke-width="2"/>
+              <text x="468" y="134" fill="#111214" font-family="Archivo Black, sans-serif" font-size="12">YOUR LIMITS</text>
+              <text x="468" y="152" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="9">NO NEW PAYMENTS</text>
+              <text x="468" y="168" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="9">NO CHANGED AMOUNTS</text>
+              <text x="468" y="184" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="9">STOPS AT THE LIMIT</text>
             </g>
 
             <!-- AGENT (NO KEYS) -->
             <g data-m="agent">
               <rect x="456" y="214" width="156" height="92" fill="#f2ede1" stroke="#111214" stroke-width="3"/>
-              <text x="468" y="236" fill="#111214" font-family="Archivo Black, sans-serif" font-size="12">AGENT</text>
-              <text x="468" y="254" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="9">PROPOSES OFFER/SLOT</text>
-              <text x="468" y="270" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="9">HOLDS ZERO SECRETS</text>
-              <g transform="translate(578,278)" stroke="#b02b16" stroke-width="3" fill="none">
+              <text x="468" y="236" fill="#111214" font-family="Archivo Black, sans-serif" font-size="12">YOUR AGENT</text>
+              <text x="468" y="254" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="9">CHOOSES WHAT TO BUY</text>
+              <text x="468" y="270" fill="#111214" font-family="IBM Plex Mono, monospace" font-size="9">HAS NO WALLET KEY</text>
+              <g transform="translate(578,278)" stroke="#9e1f1f" stroke-width="3" fill="none">
                 <circle cx="0" cy="0" r="12"/><path d="M-8 -8 L8 8"/>
               </g>
-              <text x="468" y="294" fill="#ff6a4d" font-family="Archivo Black, sans-serif" font-size="10">NO SIGNING IDENTITY</text>
+              <text x="468" y="294" fill="#ff6b5b" font-family="Archivo Black, sans-serif" font-size="10">NO WALLET KEY</text>
             </g>
 
             <!-- TRAVELLING ENVELOPE -->
             <g data-m="live">
-              <rect x="-26" y="-13" width="52" height="26" fill="#f2ede1" stroke="#2447ff" stroke-width="3"/>
-              <text x="-18" y="5" fill="#111214" font-family="Archivo Black, sans-serif" font-size="10">XDR</text>
+              <rect x="-32" y="-13" width="64" height="26" fill="#f2ede1" stroke="#f2a03d" stroke-width="3"/>
+              <text x="-26" y="5" fill="#111214" font-family="Archivo Black, sans-serif" font-size="10">APPROVED</text>
             </g>
 
             <!-- RECEIPT STAMP -->
             <g data-m="receipt">
               <rect x="456" y="318" width="156" height="40" fill="#f2ede1" stroke="#111214" stroke-width="3"/>
-              <text x="468" y="343" fill="#111214" font-family="Archivo Black, sans-serif" font-size="12">RECEIPT ✓</text>
+              <text x="468" y="343" fill="#111214" font-family="Archivo Black, sans-serif" font-size="12">BOUGHT ✓</text>
             </g>
 
-            <!-- BUMPSEQUENCE FENCE -->
+            <!-- CANCEL UNUSED PERMISSIONS -->
             <g data-m="fence">
               <rect x="216" y="234" width="224" height="104" fill="url(#mHazard)" opacity="0.92"/>
-              <rect x="224" y="256" width="208" height="60" fill="#111214" stroke="#b02b16" stroke-width="3"/>
-              <text x="234" y="279" fill="#ff6a4d" font-family="Archivo Black, sans-serif" font-size="13">BUMPSEQUENCE</text>
-              <text x="234" y="300" fill="#f2ede1" font-family="IBM Plex Mono, monospace" font-size="10">UNSPENT → tx_bad_seq</text>
+              <rect x="224" y="256" width="208" height="60" fill="#111214" stroke="#9e1f1f" stroke-width="3"/>
+              <text x="234" y="279" fill="#ff6b5b" font-family="Archivo Black, sans-serif" font-size="13">STOP THE REST</text>
+              <text x="234" y="300" fill="#f2ede1" font-family="IBM Plex Mono, monospace" font-size="10">UNUSED PAYMENTS CANCELLED</text>
             </g>
           </svg>
           <div class="motion-stage-foot">
-            <span>ISSUE</span><span>→</span><span>EXECUTE</span><span>→</span><span>REVOKE</span><span>→</span><span>VERIFY</span>
+            <span>SET LIMITS</span><span>→</span><span>LET IT BUY</span><span>→</span><span>STOP THE REST</span><span>→</span><span>CHECK RECEIPT</span>
           </div>
         </div>
 
@@ -200,14 +226,77 @@
           <div class="aside-row"><span class="aside-k">MODE</span><span class="aside-v" id="metaMode">—</span></div>
           <div class="aside-row"><span class="aside-k">HORIZON</span><span class="aside-v mono" id="metaHorizon">—</span></div>
           <div class="aside-row"><span class="aside-k">AGENT MODEL</span><span class="aside-v mono" id="metaModel">—</span></div>
-          <div class="aside-row"><span class="aside-k">POLICY STEPS</span><span class="aside-v" id="metaPolicy">—</span></div>
+          <div class="aside-row"><span class="aside-k">GUARDRAILS</span><span class="aside-v" id="metaPolicy">—</span></div>
           <div class="aside-divider"></div>
           <p class="aside-note" id="metaNote">Loading system metadata…</p>
         </div>
       </div>
     </section>
 
-    <main id="main" class="main" tabindex="-1">
+      <!-- OVERVIEW: LIVE SPENDING AUTHORITY AT A GLANCE -->
+      <section class="authority-card reveal" aria-labelledby="authority-heading">
+        <div class="authority-head">
+          <div>
+            <p class="panel-eyebrow">YOUR SPENDING AUTHORITY AT A GLANCE</p>
+            <h2 id="authority-heading" class="authority-title">What your agent can spend right now</h2>
+          </div>
+          <span class="authority-live" id="authorityLive">LIVE</span>
+        </div>
+        <div class="authority-grid">
+          <div class="authority-stat"><span class="authority-k">YOU APPROVED</span><strong id="snapApproved">—</strong><span class="authority-sub" id="snapApprovedSub">No permission set yet</span></div>
+          <div class="authority-stat"><span class="authority-k">ALREADY SPENT</span><strong id="snapSpent">—</strong><span class="authority-sub" id="snapSpentSub">No purchases yet</span></div>
+          <div class="authority-stat authority-stat-accent"><span class="authority-k">STILL AVAILABLE</span><strong id="snapAvailable">—</strong><span class="authority-sub" id="snapAvailableSub">Nothing left to spend</span></div>
+          <div class="authority-stat"><span class="authority-k">DID YOU GET IT?</span><strong id="snapDelivery">—</strong><span class="authority-sub" id="snapDeliverySub">No delivery yet</span></div>
+        </div>
+        <div class="authority-actions">
+          <button type="button" class="btn btn-primary" data-go="mandates"><span class="btn-label">Set or change limits</span><span class="btn-arrow" aria-hidden="true">↗</span></button>
+          <button type="button" class="btn btn-secondary" data-go="agent"><span class="btn-label">Let the agent buy</span><span class="btn-arrow" aria-hidden="true">▶</span></button>
+          <button type="button" class="btn btn-ghost" data-go="receipts"><span class="btn-label">Check what happened</span><span class="btn-arrow" aria-hidden="true">✓</span></button>
+        </div>
+      </section>
+
+      <!-- OVERVIEW: PROBLEM / OUTCOME EDITORIAL SPREAD -->
+      <div class="overview-grid">
+        <article class="brief-card brief-problem reveal">
+          <div class="brief-head"><span class="brief-tag">THE PROBLEM</span><span class="brief-index">A</span></div>
+          <h2 class="brief-title">Letting an agent pay shouldn't mean handing over your wallet.</h2>
+          <ol class="brief-list">
+            <li><span>01</span><div><strong>One bad instruction</strong><p>Untrusted data or a bad prompt can send your money to someone you never approved.</p></div></li>
+            <li><span>02</span><div><strong>One stuck loop</strong><p>An agent that keeps retrying can pay again and again until the balance is gone.</p></div></li>
+            <li><span>03</span><div><strong>A key that can't be taken back</strong><p>Once the wallet key is in the agent's hands, every future spend is trusted to it.</p></div></li>
+          </ol>
+        </article>
+        <article class="brief-card brief-answer reveal">
+          <div class="brief-head"><span class="brief-tag">WITH CORDON</span><span class="brief-index">B</span></div>
+          <h2 class="brief-title">You approve the spending. Your agent just does the buying.</h2>
+          <ol class="brief-list">
+            <li><span>01</span><div><strong>Set the limits</strong><p>Choose who can be paid, how much each time, how many purchases, and when it expires.</p></div></li>
+            <li><span>02</span><div><strong>Nothing outside those limits happens</strong><p>The agent picks what to buy, but cannot invent a payment or change who gets paid or how much.</p></div></li>
+            <li><span>03</span><div><strong>Stop the rest and check the result</strong><p>Switch off every unused payment in one click, then see the receipt and confirm the data arrived.</p></div></li>
+          </ol>
+        </article>
+      </div>
+
+      <div class="overview-launch reveal">
+        <div class="launch-copy">
+          <p class="panel-eyebrow">TRY IT YOURSELF</p>
+          <h2 class="launch-title">Set a limit. Let the agent buy. Stop the rest.</h2>
+        </div>
+        <div class="launch-actions">
+          <button type="button" class="btn btn-primary" data-go="mandates"><span class="btn-label">01 · Set spending limits</span><span class="btn-arrow" aria-hidden="true">↗</span></button>
+          <button type="button" class="btn btn-secondary" data-go="agent"><span class="btn-label">02 · Let the agent buy</span><span class="btn-arrow" aria-hidden="true">▶</span></button>
+          <button type="button" class="btn btn-secondary" data-go="lab"><span class="btn-label">03 · Try to break the limits</span><span class="btn-arrow" aria-hidden="true">×</span></button>
+          <button type="button" class="btn btn-ghost" data-go="receipts"><span class="btn-label">04 · Check the result</span><span class="btn-arrow" aria-hidden="true">✓</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 01: MANDATES & SEQUENCE WINDOW -->
+    <section class="view" id="view-mandates" data-view="mandates" role="tabpanel" aria-labelledby="tab-mandates" hidden>
+      <div class="view-head">
+        <div><p class="panel-eyebrow">VIEW 01 / YOUR LIMITS</p><h2 class="view-title">Set what your agent can spend</h2></div>
+        <p class="view-note">Choose who can be paid, how much, and how many purchases. Watch each approved purchase happen, and switch off everything unused in one step.</p>
+      </div>
       <!-- WORKSPACE: MANDATE + SEQUENCE WINDOW -->
       <div class="workspace-grid">
         <!-- LEFT: MANDATE / ISSUE -->
@@ -216,13 +305,13 @@
             <div class="panel-head-left">
               <span class="panel-index">01</span>
               <div>
-                <p class="panel-eyebrow">AUTHORITY ENVELOPE</p>
-                <h2 id="mandate-heading" class="panel-title">Mandate</h2>
+                <p class="panel-eyebrow">STEP 01 / YOUR APPROVAL</p>
+                <h2 id="mandate-heading" class="panel-title">Set the spending limits</h2>
               </div>
             </div>
             <div class="panel-head-right">
               <label class="select-wrap">
-                <span class="select-label">Active mandate</span>
+                <span class="select-label">Your permission set</span>
                 <select id="mandateSelect" class="field-select" aria-label="Select active mandate">
                   <option value="">No mandate loaded</option>
                 </select>
@@ -234,22 +323,22 @@
             <div class="mandate-layout">
               <!-- Issue form -->
               <div class="issue-block">
-                <h3 class="subhead">Issue a new mandate</h3>
-                <p class="subhead-note">Creates a fresh channel account, pre-signs capped envelopes, and signs the mandate on the owner key. The agent never sees any secret.</p>
+                <h3 class="subhead">Approve a new set of purchases</h3>
+                <p class="subhead-note">Pick a recipient, an amount per purchase, how many purchases, and an expiry. Your agent never gets your wallet key.</p>
                 <form id="issueForm" class="issue-form" novalidate>
                   <div class="field-row">
                     <label class="field">
-                      <span class="field-label">Label</span>
+                      <span class="field-label">Name this permission</span>
                       <input id="issueLabel" class="field-input" type="text" value="demo-mandate" maxlength="80" required>
                     </label>
                     <label class="field">
-                      <span class="field-label">Amount per slot (XLM)</span>
+                      <span class="field-label">Amount per purchase (XLM)</span>
                       <input id="issueAmount" class="field-input mono" type="text" inputmode="decimal" value="0.002" required>
                     </label>
                   </div>
                   <div class="field-row">
                     <label class="field">
-                      <span class="field-label">Slots</span>
+                      <span class="field-label">Number of purchases</span>
                       <input id="issueSlots" class="field-input mono" type="number" min="1" max="8" value="3" required>
                     </label>
                     <label class="field">
@@ -258,15 +347,15 @@
                     </label>
                   </div>
                   <label class="field">
-                    <span class="field-label">Recipient / payee (defaults to the live data provider)</span>
+                    <span class="field-label">Who gets paid (defaults to the data provider)</span>
                     <input id="issuePayee" class="field-input mono" type="text" placeholder="Defaults to the live data provider address" spellcheck="false" autocomplete="off">
                   </label>
                   <div class="form-actions">
                     <button type="submit" class="btn btn-primary" id="issueBtn">
-                      <span class="btn-label">Issue mandate</span>
+                      <span class="btn-label">Approve these purchases</span>
                       <span class="btn-arrow" aria-hidden="true">↗</span>
                     </button>
-                    <p class="form-hint">Funds testnet accounts via Friendbot when needed.</p>
+                    <p class="form-hint">Runs on Stellar testnet. Testnet XLM has no monetary value.</p>
                   </div>
                   <div id="issueFeedback" class="inline-feedback" role="status" aria-live="polite"></div>
                 </form>
@@ -275,15 +364,15 @@
               <!-- Active mandate details -->
               <div class="details-block">
                 <div class="details-block-head">
-                  <h3 class="subhead">Active mandate</h3>
+                  <h3 class="subhead">Current permission set</h3>
                   <button type="button" class="btn btn-ghost btn-small" id="refreshMandateBtn" title="Refresh mandate state">
                     <span class="btn-label">↻ Refresh</span>
                   </button>
                 </div>
                 <div id="mandateDetails" class="mandate-details">
                   <div class="empty-state">
-                    <p class="empty-title">No mandate selected</p>
-                    <p class="empty-body">Issue a mandate to generate a sequence-fenced spending window. The details and live slot state will appear here.</p>
+                    <p class="empty-title">No spending limits set yet</p>
+                    <p class="empty-body">Set your limits to see who can be paid, how much, and how many purchases remain.</p>
                   </div>
                 </div>
               </div>
@@ -297,8 +386,8 @@
             <div class="panel-head-left">
               <span class="panel-index">02</span>
               <div>
-                <p class="panel-eyebrow">ON-CHAIN BOUNDARY</p>
-                <h2 id="window-heading" class="panel-title">Sequence window</h2>
+                <p class="panel-eyebrow">STEP 02 / YOUR LIMITS IN ACTION</p>
+                <h2 id="window-heading" class="panel-title">What's allowed, what's used</h2>
               </div>
             </div>
             <div class="panel-head-right">
@@ -313,22 +402,22 @@
           </div>
           <div class="panel-body">
             <div class="window-explainer">
-              <p>Each slot is a pre-signed payment envelope bound to one sequence number, one destination, one amount, one expiry, and one commitment hash. The agent can submit an envelope — it cannot create one.</p>
+              <p>Each approved purchase can happen once, for the exact amount and recipient you chose, before it expires. Your agent can use one — it cannot create, copy, or change one.</p>
             </div>
             <div id="sequenceDiagram" class="sequence-diagram" aria-live="polite">
               <div class="empty-state empty-state-compact">
-                <p class="empty-title">Sequence window will render here</p>
-                <p class="empty-body">Issue or select a mandate to see its channel, base sequence, and per-slot execution state from reconciliation.</p>
+                <p class="empty-title">Your approved purchases will appear here</p>
+                <p class="empty-body">Set limits to see what has been spent, what is still available, and what has been cancelled.</p>
               </div>
             </div>
             <div class="revoke-bar">
               <div class="revoke-bar-copy">
-                <p class="revoke-bar-title">Revoke remaining authority</p>
-                <p class="revoke-bar-note">Submits a real <code>BumpSequence</code> transaction on the channel account. Unspent slots become fenced; settled slots remain settled.</p>
+                <p class="revoke-bar-title">Stop further spending</p>
+                <p class="revoke-bar-note">Cancel every unused approval in one step. Purchases already made stay made; nothing new can go through.</p>
               </div>
               <div class="revoke-bar-actions">
                 <button type="button" class="btn btn-danger" id="revokeBtn" disabled>
-                  <span class="btn-label">Revoke unspent slots</span>
+                  <span class="btn-label">Cancel unused purchases</span>
                   <span class="btn-arrow" aria-hidden="true">×</span>
                 </button>
               </div>
@@ -337,16 +426,23 @@
           </div>
         </section>
       </div>
-      <!-- EXECUTION + SECURITY LAB -->
-      <div class="workspace-grid">
+    </section>
+
+    <!-- VIEW 02: AGENT EXECUTION -->
+    <section class="view" id="view-agent" data-view="agent" role="tabpanel" aria-labelledby="tab-agent" hidden>
+      <div class="view-head">
+        <div><p class="panel-eyebrow">VIEW 02 / THE PURCHASE</p><h2 class="view-title">Let your agent make the purchase</h2></div>
+        <p class="view-note">Your agent picks what to buy within the limits you set. It has no wallet key and cannot change the amount or who gets paid.</p>
+      </div>
+      <div class="workspace-grid workspace-agent">
         <!-- AGENT EXECUTION -->
         <section class="panel panel-agent reveal" aria-labelledby="agent-heading">
           <div class="panel-head">
             <div class="panel-head-left">
               <span class="panel-index">03</span>
               <div>
-                <p class="panel-eyebrow">AUTONOMOUS EXECUTION</p>
-                <h2 id="agent-heading" class="panel-title">Agent execution</h2>
+                <p class="panel-eyebrow">STEP 03 / THE PURCHASE</p>
+                <h2 id="agent-heading" class="panel-title">Your agent makes the purchase</h2>
               </div>
             </div>
             <div class="panel-head-right">
@@ -354,16 +450,17 @@
             </div>
           </div>
           <div class="panel-body">
-            <p class="panel-lead">A local Ollama model may <em>propose</em> an offer and a slot through real tool calls. It cannot sign, cannot widen authority, and cannot submit a transaction. The host resolves fields, enforces the deterministic policy, and submits the exact pre-signed envelope.</p>
+            <p class="panel-lead">Your agent picks what to buy from the live offers within the limits you set. It has no wallet key and cannot change the price, the amount, or who gets paid.</p>
+            <details class="tech-details"><summary>How Cordon enforces this</summary><p>The local Ollama model may <em>propose</em> an offer and a slot through real tool calls. The host resolves payment fields from the signed mandate and provider quote, enforces the ordered policy checks, and submits the exact pre-authorized transaction. The model never signs or constructs a payment.</p></details>
 
             <div class="agent-controls">
               <label class="field field-grow">
-                <span class="field-label">Agent goal</span>
+                <span class="field-label">What should your agent buy?</span>
                 <input id="agentGoal" class="field-input" type="text" value="Buy the cheapest available market-data offer that fits this mandate." maxlength="400">
               </label>
               <div class="agent-buttons">
                 <button type="button" class="btn btn-primary" id="runAgentBtn">
-                  <span class="btn-label">Run autonomous agent</span>
+                  <span class="btn-label">Let the agent buy it</span>
                   <span class="btn-arrow" aria-hidden="true">▶</span>
                 </button>
                 <button type="button" class="btn btn-secondary" id="proposeAgentBtn">
@@ -374,8 +471,8 @@
 
             <div class="manual-row">
               <div class="manual-row-copy">
-                <p class="manual-row-title">Manual execution (separate control)</p>
-                <p class="manual-row-note">Submits the next available slot directly through the same policy engine. No model involved.</p>
+                <p class="manual-row-title">Buy without the agent (separate control)</p>
+                <p class="manual-row-note">Use the next approved purchase directly, with the same limits and no model involved.</p>
               </div>
               <div class="manual-row-actions">
                 <label class="field field-inline">
@@ -385,7 +482,7 @@
                   </select>
                 </label>
                 <button type="button" class="btn btn-ghost" id="runManualBtn">
-                  <span class="btn-label">Execute manually</span>
+                  <span class="btn-label">Buy manually</span>
                 </button>
               </div>
             </div>
@@ -394,7 +491,7 @@
             <div class="trace-layout">
               <div class="trace-stages-block">
                 <div class="block-head">
-                  <h3 class="subhead">Execution trace</h3>
+                  <h3 class="subhead">What happened, step by step</h3>
                   <span class="block-meta" id="traceMeta">No run yet</span>
                 </div>
                 <ol class="trace-stages" id="traceStages" aria-label="Execution stages">
@@ -403,13 +500,13 @@
               </div>
               <div class="trace-tools-block">
                 <div class="block-head">
-                  <h3 class="subhead">Tool calls</h3>
+                  <h3 class="subhead">What the agent asked for</h3>
                   <span class="block-meta" id="toolMeta">—</span>
                 </div>
                 <div id="toolCalls" class="tool-calls">
                   <div class="empty-state empty-state-compact">
                     <p class="empty-title">No tool calls yet</p>
-                    <p class="empty-body">Run the agent to see real tool names, inputs, results, latency, and model identity.</p>
+                    <p class="empty-body">Run the agent to see the real tools it called and what it chose.</p>
                   </div>
                 </div>
               </div>
@@ -417,25 +514,57 @@
           </div>
         </section>
 
-        <!-- SECURITY LAB -->
+        <!-- AGENT BOUNDARY SIDECAR -->
+        <aside class="agent-sidecar reveal" aria-label="Agent authority boundary">
+          <div class="sidecar-block sidecar-can">
+            <p class="sidecar-tag">YOUR AGENT CAN</p>
+            <ul>
+              <li>Pick an offer you already approved</li>
+              <li>Complete the purchase for you</li>
+              <li>Show you what it chose</li>
+            </ul>
+          </div>
+          <div class="sidecar-block sidecar-never">
+            <p class="sidecar-tag">YOUR AGENT CANNOT</p>
+            <ul>
+              <li>Hold your wallet key</li>
+              <li>Pay someone you didn't approve</li>
+              <li>Spend more or keep buying past your limit</li>
+            </ul>
+          </div>
+          <div class="sidecar-note">
+            <p class="sidecar-tag">NO FAKE AI</p>
+            <p>Live single-machine demo uses local Ollama. With no usable runtime model endpoint or credentials, execution stops with <code>AGENT_PROVIDER_UNAVAILABLE</code> — never a simulated purchase.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- VIEW 03: SECURITY LAB -->
+    <section class="view" id="view-lab" data-view="lab" role="tabpanel" aria-labelledby="tab-lab" hidden>
+      <div class="view-head">
+        <div><p class="panel-eyebrow">VIEW 03 / TRY TO BREAK IT</p><h2 class="view-title">Test the limits</h2></div>
+        <p class="view-note">Try to make the agent pay someone else, spend more, or reuse an old permission. Stopped, failed, and skipped attempts are reported honestly.</p>
+      </div>
+      <!-- SECURITY LAB -->
         <section class="panel panel-lab reveal" aria-labelledby="lab-heading">
           <div class="panel-head">
             <div class="panel-head-left">
               <span class="panel-index">04</span>
               <div>
-                <p class="panel-eyebrow">ADVERSARIAL VERIFICATION</p>
-                <h2 id="lab-heading" class="panel-title">Security lab</h2>
+                <p class="panel-eyebrow">STEP 04 / STRESS-TEST YOUR LIMITS</p>
+                <h2 id="lab-heading" class="panel-title">Try to break the rules</h2>
               </div>
             </div>
             <div class="panel-head-right">
               <button type="button" class="btn btn-secondary" id="runAttacksBtn">
-                <span class="btn-label">Run attack suite</span>
+                <span class="btn-label">Run the break test</span>
                 <span class="btn-arrow" aria-hidden="true">⚡</span>
               </button>
             </div>
           </div>
           <div class="panel-body">
-            <p class="panel-lead">Each attack is executed against the active mandate. Results are reported honestly: <span class="tag-inline tag-inline-executed">EXECUTED</span> <span class="tag-inline tag-inline-blocked">BLOCKED</span> <span class="tag-inline tag-inline-failed">FAILED</span> <span class="tag-inline tag-inline-skipped">SKIPPED</span>. A skipped attack is never counted as blocked.</p>
+            <p class="panel-lead">Try to pay the wrong person, change the amount, or reuse an old approval. Real attempts are reported honestly: <span class="tag-inline tag-inline-executed">EXECUTED</span> <span class="tag-inline tag-inline-blocked">STOPPED</span> <span class="tag-inline tag-inline-failed">FAILED</span> <span class="tag-inline tag-inline-skipped">SKIPPED</span>. A skipped test is never counted as stopped.</p>
 
             <div class="lab-summary" id="labSummary" aria-label="Attack summary">
               <div class="summary-stat"><span class="summary-num" id="sumTotal">—</span><span class="summary-label">Total</span></div>
@@ -459,12 +588,19 @@
                   </tr>
                 </thead>
                 <tbody id="attacksBody">
-                  <tr class="empty-row"><td colspan="6">Run the attack suite against an active mandate to see results.</td></tr>
+                  <tr class="empty-row"><td colspan="6">Set limits, then run the break test to see what gets stopped.</td></tr>
                 </tbody>
               </table>
             </div>
           </div>
         </section>
+    </section>
+
+    <!-- VIEW 04: RECEIPTS & DELIVERY -->
+    <section class="view" id="view-receipts" data-view="receipts" role="tabpanel" aria-labelledby="tab-receipts" hidden>
+      <div class="view-head">
+        <div><p class="panel-eyebrow">VIEW 04 / WHAT HAPPENED</p><h2 class="view-title">See the payment and what you got</h2></div>
+        <p class="view-note">Confirm the payment really went through, the data really arrived, and no unused spending permission is left open.</p>
       </div>
       <!-- RECEIPT & VERIFICATION -->
       <section class="panel panel-receipt reveal" aria-labelledby="receipt-heading">
@@ -472,43 +608,44 @@
           <div class="panel-head-left">
             <span class="panel-index">05</span>
             <div>
-              <p class="panel-eyebrow">INDEPENDENT PROOF</p>
-              <h2 id="receipt-heading" class="panel-title">Receipt &amp; verification</h2>
+              <p class="panel-eyebrow">STEP 05 / CHECK THE RESULT</p>
+              <h2 id="receipt-heading" class="panel-title">Did the payment and delivery really happen?</h2>
             </div>
           </div>
           <div class="panel-head-right">
             <button type="button" class="btn btn-secondary" id="verifyBtn">
-              <span class="btn-label">Verify receipt</span>
+              <span class="btn-label">Check the receipt</span>
               <span class="btn-arrow" aria-hidden="true">✓</span>
             </button>
           </div>
         </div>
         <div class="panel-body">
-          <p class="panel-lead">A settlement receipt is checked locally by the independent verifier: owner mandate signature, Cordon service auditor attestation, provider delivery signature, commitment/MemoHash binding, and the actual Horizon transaction fact. No trust in the UI.</p>
+          <p class="panel-lead">Don't take the app's word for it. Cordon checks the actual payment on the public ledger against your original limits, then checks the signed receipt and the delivered data. Nothing is hidden behind a server flag.</p>
+            <details class="tech-details"><summary>What the independent verifier checks</summary><p>It verifies the owner mandate signature, the Cordon service auditor attestation, the provider delivery signature, the commitment/MemoHash binding, the actual settled transaction, the asset/destination/amount against the mandate, and the on-chain revocation state. The receipt signer is disclosed as Cordon's service auditor key — a service-side attestation, not an owner signature.</p></details>
 
           <div class="receipt-layout">
             <div class="receipt-summary-block">
               <div class="block-head">
-                <h3 class="subhead">Latest settlement</h3>
+                <h3 class="subhead">Latest purchase</h3>
                 <span class="block-meta" id="receiptMeta">No receipt yet</span>
               </div>
               <div id="receiptSummary" class="receipt-summary">
                 <div class="empty-state empty-state-compact">
-                  <p class="empty-title">No settlement receipt</p>
-                  <p class="empty-body">Execute a slot (manually or via the agent). The receipt, hashes, and on-chain links will appear here.</p>
+                  <p class="empty-title">No purchase yet</p>
+                  <p class="empty-body">Let the agent buy something, and the receipt and public ledger link will appear here.</p>
                 </div>
               </div>
             </div>
 
             <div class="receipt-checks-block">
               <div class="block-head">
-                <h3 class="subhead">Verification checks</h3>
+                <h3 class="subhead">Result of the check</h3>
                 <span class="block-meta" id="verifyMeta">Not verified</span>
               </div>
               <div id="verifyChecks" class="verify-checks">
                 <div class="empty-state empty-state-compact">
                   <p class="empty-title">No verification run</p>
-                  <p class="empty-body">Run verification to see each check, pass/fail, and the ledger fact used.</p>
+                  <p class="empty-body">Run the check to see whether the payment, amount, delivery, and cancellation status all match.</p>
                 </div>
               </div>
             </div>
@@ -523,8 +660,8 @@
           <div class="panel-head-left">
             <span class="panel-index">06</span>
             <div>
-              <p class="panel-eyebrow">PAID RESOURCE</p>
-              <h2 id="delivery-heading" class="panel-title">Provider delivery</h2>
+              <p class="panel-eyebrow">WHAT YOU RECEIVED</p>
+              <h2 id="delivery-heading" class="panel-title">Did the thing you paid for arrive?</h2>
             </div>
           </div>
           <div class="panel-head-right">
@@ -532,21 +669,22 @@
           </div>
         </div>
         <div class="panel-body">
-          <p class="panel-lead">After a settled payment, the provider verifies the transaction on Horizon and returns the real resource payload plus a provider-signed delivery receipt.</p>
+          <p class="panel-lead">The seller confirms the payment really landed before releasing the live data — so you can check that you got what you paid for, not just that money moved.</p>
           <div id="deliveryBody" class="delivery-body">
             <div class="empty-state empty-state-compact">
               <p class="empty-title">No delivery yet</p>
-              <p class="empty-body">When the agent purchases an offer, the delivered JSON resource and its provider signature will be shown here.</p>
+              <p class="empty-body">When your agent buys an offer, the real data it received appears here.</p>
             </div>
           </div>
         </div>
       </section>
+    </section>
     </main>
 
     <footer class="footer" role="contentinfo">
       <div class="footer-left">
-        <p class="footer-brand"><span class="footer-wordmark">CORDON</span> <span class="footer-sep">/</span> <span class="footer-tag">AI AGENT SPENDING AUTHORITY BOUNDARY</span></p>
-        <p class="footer-note">The model receives signed envelopes, never private keys. A deterministic policy gate plus ledger-enforced sequence limits, time bounds, and revocation bound every spend. Not a server flag. Not an LLM.</p>
+        <p class="footer-brand"><span class="footer-wordmark">CORDON</span> <span class="footer-sep">/</span> <span class="footer-tag">DELEGATE THE PURCHASE · KEEP CONTROL OF THE MONEY</span></p>
+        <div class="footer-note">Cordon lets you delegate the purchase without surrendering control of the money. <details class="tech-details tech-details-footer"><summary>How the guarantee works</summary><p>Your agent receives pre-authorized payment envelopes, never private keys. Fixed destinations, fixed amounts, expiry limits, ledger-enforced sequence limits, one-step revocation, and independent reconciliation bound every spend. Not a server flag. Not an LLM.</p></details></div>
       </div>
       <div class="footer-right">
         <p class="footer-meta"><span class="footer-label">Network</span> <span id="footerNetwork">Stellar Testnet</span></p>
@@ -557,6 +695,7 @@
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <script type="module" src="nav.js"></script>
   <script type="module" src="app.js"></script>
   <script type="module" src="motion.js"></script>
 </body>
