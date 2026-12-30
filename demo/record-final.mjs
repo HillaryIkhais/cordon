@@ -80,9 +80,9 @@ async function main() {
   while (Date.now() < deadline) {
     try {
       const detail = await (await req.get(`${BASE}/api/mandates`)).json();
-      const latest = detail.find((m: any) => m.reconciliation?.entries?.some((e: any) => e.state === 'SETTLED'));
+      const latest = detail.find((m) => m.reconciliation?.entries?.some((e) => e.state === 'SETTLED'));
       if (latest) {
-        const entry = latest.reconciliation.entries.find((e: any) => e.state === 'SETTLED');
+        const entry = latest.reconciliation.entries.find((e) => e.state === 'SETTLED');
         settledHash = entry?.txHash;
         settledLedger = entry?.ledger;
       }

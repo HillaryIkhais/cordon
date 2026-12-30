@@ -1,6 +1,6 @@
 # Judge guide — verify Cordon in 60 seconds
 
-1. **Read the invariant** in `README.md`: an AI agent gets only signed payment envelopes and no signing identity; deterministic policy plus ledger consensus enforce authority; every verdict is independently checkable from the ledger + canonical receipt.
+1. **Read the invariant** in `README.md`: an AI agent gets only signed payment envelopes and no signing identity; ordered guard plus ledger consensus enforce authority; every verdict is independently checkable from the ledger + canonical receipt.
 2. **Run the proof** (`npm install && npm run proof`): creates fresh testnet accounts via Friendbot, issues parent + attenuated child mandates, settles two payments, runs the attack suite (12 executed / 12 blocked; 1 honestly skipped — on-chain replay verified separately as `tx_bad_seq`), revokes the whole tree in ONE `BumpSequence` transaction, replays an unused envelope (Horizon returns `tx_bad_seq`), reconciles every slot, and re-verifies receipts against Horizon.
 3. **Open `evidence/testnet/proof.json`** or [`PROOF_INDEX.md`](./PROOF_INDEX.md) and paste any `txHash` into `https://stellar.expert/explorer/testnet/tx/<hash>` or query Horizon directly. These list the distinct owner/auditor/provider public keys.
 4. **Verify a receipt with pinned identities**:
