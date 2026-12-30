@@ -1,72 +1,72 @@
 {
-  "sourceRecording": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/page@95cb21d4e7e9f6d72bc7fd8eda7936f7.webm",
-  "mandateId": "18a2ac55968b05532531840a17d961e911ae3f873a0b872e1e8a87c94ead38b7",
-  "txHash": "5ff854703e693ae5152b4cc4aa8b17761c13adc092d0af756853ca29b380e16a",
-  "ledger": 6503315,
+  "sourceRecording": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/page@56b34c427793b9fdf635908466fb791b.webm",
+  "mandateId": "275ceb0de7e9d18465372b0d18f62c58dd70f6fe8e806c846f88c2265a9086a5",
+  "txHash": "53a91b438e092f3db53d492d62dd60818dd029b2131134492df531ab2f7c3b58",
+  "ledger": 6514049,
   "timeline": [
     {
       "name": "open-app",
-      "t": 1.71
+      "t": 2.2
     },
     {
       "name": "product-architecture",
-      "t": 9.84
+      "t": 7.02
     },
     {
       "name": "issue-mandate",
-      "t": 14.61
+      "t": 12.39
     },
     {
       "name": "mandate-issued",
-      "t": 26.16
+      "t": 22.07
     },
     {
       "name": "sequence-window",
-      "t": 27.96
+      "t": 23.87
     },
     {
       "name": "agent-proposal",
-      "t": 33.01
+      "t": 28.98
     },
     {
       "name": "run-agent",
-      "t": 59.36
+      "t": 49.8
     },
     {
-      "name": "settled tx=5ff854703e693ae5152b4cc4aa8b17761c13adc092d0af756853ca29b380e16a ledger=6503315",
-      "t": 85.84
+      "name": "settled tx=53a91b438e092f3db53d492d62dd60818dd029b2131134492df531ab2f7c3b58 ledger=6514049",
+      "t": 73.96
     },
     {
       "name": "open-stellar-expert",
-      "t": 88.34
+      "t": 76.46
     },
     {
       "name": "attack-suite",
-      "t": 102.09
+      "t": 89.61
     },
     {
       "name": "lab: Attack suite complete: 12 blocked, 0 failed, 1 skipped (of 13 total).",
-      "t": 107.45
+      "t": 95.51
     },
     {
       "name": "revoke",
-      "t": 110.45
+      "t": 98.51
     },
     {
-      "name": "revoke: Revocation submitted \u00b7 ledger 6503322 \u00b7 60f956a5715a\u2026a1dba4e910 \u00b7 reconciliation updated.",
-      "t": 117.55
+      "name": "revoke: Revocation submitted \u00b7 ledger 6514056 \u00b7 d54c91ea8c28\u2026ad3c94b174 \u00b7 reconciliation updated.",
+      "t": 104.73
     },
     {
       "name": "verify",
-      "t": 121.93
+      "t": 109.19
     },
     {
       "name": "verify: Verification passed: all checks satisfied.",
-      "t": 122.55
+      "t": 109.94
     },
     {
       "name": "complete",
-      "t": 129.11
+      "t": 116.88
     }
   ],
   "beats": [

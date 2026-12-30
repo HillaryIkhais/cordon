@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Slice the single coherent live screen recording into beat clips and write manifest.json."""
+"""Slice the single coherent live screen recording into beat clips and write manifest.json.
+
+Cut boundaries are read from the exact timeline in demo/recording/last-run.json,
+so a new recording never inherits stale cut times from an earlier session.
+"""
 import json
 import re
 import subprocess
@@ -15,6 +19,7 @@ QUOTES = {'p' + k.zfill(2): v for k, v in re.findall(r'^### Beat (\d+) — [^\n]
 QUOTES.update({'s' + k.zfill(2): v for k, v in re.findall(r'^### Beat S(\d+) — [^\n]*\n"(.*)"', SECONDARY_TXT, re.M)})
 BEATS.mkdir(parents=True, exist_ok=True)
 FFMPEG = '/opt/homebrew/bin/ffmpeg'
+FFPROBE = '/opt/homebrew/bin/ffprobe'
 
 run = json.loads((REC / 'last-run.json').read_text())
 video = Path(run['videoPath'])
@@ -23,32 +28,57 @@ if not video.is_absolute():
 if not video.exists():
     raise SystemExit(f'Recording not found: {video}')
 
-# Chronological slices mapped to the exact timeline in last-run.json.
+duration = float(subprocess.check_output([
+    FFPROBE, '-v', 'error', '-show_entries', 'format=duration',
+    '-of', 'default=noprint_wrappers=1:nokey=1', str(video),
+], text=True).strip())
+
+# Map mark prefixes to their recorded timestamps; "START" is always t=0.
+marks = {'START': 0.0, 'END': duration}
+for item in run['timeline']:
+    name = item['name']
+    for key in ('settled tx=', 'lab:', 'revoke:', 'verify:'):
+        if name.startswith(key):
+            marks[key.rstrip(':')] = float(item['t'])
+            break
+    else:
+        marks[name] = float(item['t'])
+
+# Chronological slices mapped to the exact timeline marks in last-run.json.
 PRIMARY = [
-    ('p01', 'p01', 0.00, 9.84),
-    ('p02', 'p02', 9.84, 14.61),
-    ('p03', 'p04', 14.61, 26.16),
-    ('p04', 'p03', 26.16, 33.01),
-    ('p05', 'p05', 33.01, 59.36),
-    ('p06', 'p06', 59.36, 72.72),
-    ('p07', 'p07', 72.72, 88.34),
-    ('p08', 'p08', 88.34, 102.09),
-    ('p09', 'p09', 102.09, 117.55),
-    ('p10', 'p10', 117.55, 129.11),
+    ('p01', 'p01', 'START', 'product-architecture'),
+    ('p02', 'p02', 'product-architecture', 'issue-mandate'),
+    ('p03', 'p04', 'issue-mandate', 'mandate-issued'),
+    ('p04', 'p03', 'mandate-issued', 'agent-proposal'),
+    ('p05', 'p05', 'agent-proposal', 'run-agent'),
+    ('p06', 'p06', 'run-agent', 'open-stellar-expert'),
+    ('p07', 'p07', 'open-stellar-expert', 'attack-suite'),
+    ('p08', 'p08', 'attack-suite', 'revoke'),
+    ('p09', 'p09', 'revoke', 'verify'),
+    ('p10', 'p10', 'verify', 'END'),
 ]
 
 STELLAR = [
-    ('s01', 's01', 0.00, 9.84),
-    ('s02', 's02', 14.61, 26.16),
-    ('s03', 's03', 26.16, 33.01),
-    ('s04', 's04', 59.36, 72.72),
-    ('s05', 's05', 72.72, 88.34),
-    ('s06', 's06', 110.45, 121.93),
-    ('s07', 's07', 121.93, 129.11),
+    ('s01', 's01', 'START', 'product-architecture'),
+    ('s02', 's02', 'issue-mandate', 'mandate-issued'),
+    ('s03', 's03', 'mandate-issued', 'agent-proposal'),
+    ('s04', 's04', 'run-agent', 'open-stellar-expert'),
+    ('s05', 's05', 'open-stellar-expert', 'attack-suite'),
+    ('s06', 's06', 'revoke', 'verify'),
+    ('s07', 's07', 'verify', 'END'),
 ]
 
+def bounds(start_key, end_key):
+    if start_key not in marks or end_key not in marks:
+        raise SystemExit(f'Missing timeline mark: {start_key} or {end_key}')
+    a, b = marks[start_key], min(marks[end_key], duration)
+    if b <= a:
+        raise SystemExit(f'Invalid cut window {start_key} -> {end_key}: {a} -> {b}')
+    return a, b
+
 beats = []
-for bid, narration_id, start, end in PRIMARY + STELLAR:
+for bid, narration_id, start_key, end_key in PRIMARY + STELLAR:
+    start, end = bounds(start_key, end_key)
     out = BEATS / f'{bid}.mp4'
     subprocess.run([
         FFMPEG, '-y', '-loglevel', 'error', '-ss', f'{start:.3f}', '-i', str(video),
