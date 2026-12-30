@@ -506,7 +506,7 @@ async function executeSlot(
       settlementMode: ledger.network,
     });
     const verification = await verifyReceipt(receipt, bundle.mandate, ledger, {
-      expectedAuditorPublicKey: AUDITOR_PUB, expectedOwnerPublicKey: OWNER_PUB, retries: 2,
+      expectedAuditorPublicKey: AUDITOR_PUB, expectedOwnerPublicKey: OWNER_PUB, retries: 8,
     });
     if (!verification.ok) {
       return fail(c, 500, 'LEDGER_MISMATCH', 'Settlement receipt failed independent verification', requestId, { verification });

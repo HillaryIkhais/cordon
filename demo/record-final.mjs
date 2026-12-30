@@ -1,7 +1,8 @@
 /**
  * Real product screen recording.
- * Every mutating action is triggered through the actual UI button.
- * Read-only GET polling is used only to observe progress and retrieve tx hashes.
+ * Every mutating action is triggered through the actual UI button — the purchase
+ * is executed by clicking #runAgentBtn (the autonomous agent button).
+ * Read-only GET polling is used only to observe progress and retrieve tx status.
  */
 import { chromium } from 'playwright';
 import fs from 'node:fs';
@@ -38,9 +39,11 @@ async function main() {
   mark('open-app');
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
   await sleep(2000);
+  mark('product-architecture');
+  await sleep(3000);
 
   // ---- 2. Set limits / issue mandate ----
-  mark('set-limits');
+  mark('issue-mandate');
   await page.click('#tab-mandates');
   await page.fill('#issueLabel', 'live-demo-mandate');
   await page.fill('#issueAmount', '0.002');
@@ -53,30 +56,38 @@ async function main() {
     const f = document.getElementById('issueFeedback');
     return f && f.textContent.includes('Mandate issued');
   }, null, { timeout: 90000 });
-  console.log('[record] mandate issued');
-  console.log('[record] mandateId:', await page.evaluate(() => {
-    const sel = document.getElementById('mandateSelect');
-    return sel && sel.value;
-  }));
+  mark('mandate-issued');
 
   // ---- 3. Sequence window visual ----
-  mark('limits-visual');
+  mark('sequence-window');
   await page.locator('#sequenceDiagram').scrollIntoViewIfNeeded().catch(() => {});
   await sleep(3000);
   await page.evaluate(() => window.scrollTo(0, 0));
   await sleep(1000);
 
-  // ---- 4. Let agent buy or manual execution ----
-  mark('let-buy');
+  // ---- 4a. Proposal-only agent run (real Ollama tool calls, no settlement) ----
+  mark('agent-proposal');
   await page.click('#tab-agent');
-  await page.fill('#agentGoal', 'Buy the cheapest available market-data offer that fits this mandate');
-  await sleep(300);
-  
-  // Use manual execution for reliability (doesn't depend on Ollama)
-  await page.click('#runManualBtn');
+  await page.fill('#agentGoal', 'Fetch the live XLM/USD market snapshot using an available offer and permitted slot');
+  await sleep(400);
+  await page.click('#proposeAgentBtn');
+  await page.waitForFunction(() => {
+    const f = document.getElementById('agentFeedback');
+    return f && (f.textContent.includes('Proposal ready') || f.textContent.includes('Agent stopped') || f.textContent.includes('Agent run failed'));
+  }, null, { timeout: 120000 });
+  const proposalFeedback = await page.locator('#agentFeedback').textContent();
+  console.log('[record] proposal:', proposalFeedback);
+  if (!proposalFeedback.includes('Proposal ready')) throw new Error(`Agent proposal failed: ${proposalFeedback}`);
+  await sleep(1200);
+
+  // ---- 4b. Autonomous purchase via the actual #runAgentBtn ----
+  mark('run-agent');
+  await page.click('#runAgentBtn');
+
   let settledHash = null;
   let settledLedger = null;
-  const deadline = Date.now() + 120000;
+  const deadline = Date.now() + 180000;
+  let lastLog = 0;
   while (Date.now() < deadline) {
     try {
       const detail = await (await req.get(`${BASE}/api/mandates`)).json();
@@ -84,28 +95,42 @@ async function main() {
       if (latest) {
         const entry = latest.reconciliation.entries.find((e) => e.state === 'SETTLED');
         settledHash = entry?.txHash;
-        settledLedger = entry?.ledger;
       }
     } catch {}
     const state = await page.evaluate(() => {
       const f = document.getElementById('agentFeedback');
-      const b = document.getElementById('runManualBtn');
+      const b = document.getElementById('runAgentBtn');
       return { text: f ? f.textContent : '', busy: b ? b.disabled : false };
     });
-    if (settledHash && settledLedger) break;
-    await sleep(2000);
+    if (!settledLedger) {
+      const m = state.text.match(/ledger\s+(\d+)/i);
+      if (m) settledLedger = Number(m[1]);
+    }
+    if (Date.now() - lastLog > 15000) {
+      lastLog = Date.now();
+      console.log('[record] agent state:', state.text || '(waiting)');
+    }
+    if (state.text.includes('Agent stopped') || state.text.includes('Agent run failed')) {
+      throw new Error(`Agent execution failed: ${state.text}`);
+    }
+    if (settledHash && settledLedger && !state.busy) break;
+    await sleep(1500);
   }
-  if (!settledHash) throw new Error('Settlement not found');
+  if (!settledHash) throw new Error('Settlement not found after #runAgentBtn');
+  if (!settledLedger) {
+    const tx = await (await req.get(`https://horizon-testnet.stellar.org/transactions/${settledHash}`)).json();
+    settledLedger = tx.ledger;
+  }
   mark(`settled tx=${settledHash} ledger=${settledLedger}`);
   await sleep(2000);
 
   // ---- 5. Stellar Expert review ----
-  mark('public-record');
+  mark('open-stellar-expert');
   await page.goto(`https://stellar.expert/explorer/testnet/tx/${settledHash}`, { waitUntil: 'networkidle' });
   await sleep(4000);
 
   // ---- 6. Try to break it ----
-  mark('try-break-it');
+  mark('attack-suite');
   await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
   await sleep(800);
   await page.click('#tab-lab');
@@ -118,7 +143,7 @@ async function main() {
   await sleep(2000);
 
   // ---- 7. Stop the rest ----
-  mark('stop-rest');
+  mark('revoke');
   await page.click('#tab-mandates');
   await page.click('#revokeBtn');
   await page.waitForFunction(() => {
@@ -129,7 +154,7 @@ async function main() {
   await sleep(2000);
 
   // ---- 8. Check receipt ----
-  mark('check-receipt');
+  mark('verify');
   await page.click('#tab-receipts');
   await page.click('#verifyBtn');
   await page.waitForFunction(() => {

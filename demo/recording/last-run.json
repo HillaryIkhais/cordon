@@ -1,60 +1,73 @@
 {
-  "mandateId": "c142996fd02451956c8901613981125f5d75fff99d7f2a758fc12fb9f57aa1d8",
-  "txHash": "7086c70c392ef26be0fd85c0cba6ce57e663ae04c74aa7b83442f2888aa005f2",
+  "mandateId": "1737e3aaa81d61523237375cfae96d462898df7265bf0fcf2bd683993c479e23",
+  "txHash": "4c175a940b4efaebf3cea30a6b46edaf290f2d7a39b3f86ab0f036c80d87d4ec",
+  "ledger": 6519205,
   "providerAddress": "GAH6XQEJG3HL7OVHBLW2GCXDYECJQ6RLCSPZAZVIU3SEL5F75KLZ3CMI",
-  "videoPath": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/page@74b9a30729d9848a0e9b1ff4670c657b.webm",
+  "videoPath": "/Users/ikhaisoshuare/Documents/antigravity/epic-goodall/cordon/demo/recording/page@abbff952ca5d39ad0875f68e0de817a9.webm",
   "timeline": [
     {
       "name": "open-app",
-      "t": 2.73
+      "t": 1.78
     },
     {
-      "name": "set-limits",
-      "t": 8.29
+      "name": "product-architecture",
+      "t": 6.11
     },
     {
-      "name": "limits-visual",
-      "t": 15.61
+      "name": "issue-mandate",
+      "t": 9.12
     },
     {
-      "name": "let-buy",
-      "t": 20.37
+      "name": "mandate-issued",
+      "t": 22.98
     },
     {
-      "name": "settled tx=7086c70c392ef26be0fd85c0cba6ce57e663ae04c74aa7b83442f2888aa005f2 ledger=undefined",
-      "t": 143.59
+      "name": "sequence-window",
+      "t": 22.98
     },
     {
-      "name": "public-record",
-      "t": 145.61
+      "name": "agent-proposal",
+      "t": 27.22
     },
     {
-      "name": "try-break-it",
-      "t": 157.48
+      "name": "run-agent",
+      "t": 57.04
+    },
+    {
+      "name": "settled tx=4c175a940b4efaebf3cea30a6b46edaf290f2d7a39b3f86ab0f036c80d87d4ec ledger=6519205",
+      "t": 86.38
+    },
+    {
+      "name": "open-stellar-expert",
+      "t": 88.38
+    },
+    {
+      "name": "attack-suite",
+      "t": 107.03
     },
     {
       "name": "lab: Attack suite complete: 12 blocked, 0 failed, 1 skipped (of 13 total).",
-      "t": 165.07
+      "t": 121.65
     },
     {
-      "name": "stop-rest",
-      "t": 167.07
+      "name": "revoke",
+      "t": 123.67
     },
     {
-      "name": "revoke: Revocation submitted · ledger 6516205 · 3ab0a0d3c109…4e8689be75 · reconciliation updated.",
-      "t": 175.54
+      "name": "revoke: Revocation submitted · ledger 6519214 · 2080d7f82c3f…d41a465304 · reconciliation updated.",
+      "t": 129.86
     },
     {
-      "name": "check-receipt",
-      "t": 177.54
+      "name": "verify",
+      "t": 131.86
     },
     {
       "name": "verify: Verification passed: all checks satisfied.",
-      "t": 179.37
+      "t": 133.89
     },
     {
       "name": "complete",
-      "t": 183.64
+      "t": 137.28
     }
   ]
 }
