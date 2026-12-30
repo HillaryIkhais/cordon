@@ -401,8 +401,8 @@ function renderMandateDetails() {
     ['Payer', hashCell(m.payer, 'Copy payer address')],
     ['Owner key', hashCell(m.ownerPublicKey, 'Copy owner public key')],
     ['Window', `${esc(String(m.windowSize))} slots · base seq ${esc(String(m.baseSeq))}`],
-    ['Max time', `${esc(fmtTime(m.maxTime))} <span class="mono" style="color:#8f9491">(unix ${esc(String(m.maxTime))})</span>`],
-    ['Budget', `${esc(fmtStroops(m.totalBudgetStroops))} <span class="mono" style="color:#8f9491">(${esc(String(m.totalBudgetStroops))} stroops)</span>`],
+    ['Max time', `${esc(fmtTime(m.maxTime))} <span class="mono" style="color:#555c58">(unix ${esc(String(m.maxTime))})</span>`],
+    ['Budget', `${esc(fmtStroops(m.totalBudgetStroops))} <span class="mono" style="color:#555c58">(${esc(String(m.totalBudgetStroops))} stroops)</span>`],
     ['Policy hash', hashCell(m.policyHash, 'Copy policy hash')],
     ['Mode', esc(active.mode || state.meta?.mode || '—')],
   ];
@@ -412,7 +412,7 @@ function renderMandateDetails() {
     rows.push(['Reconciliation', esc(summary)]);
   }
   if (recon?.channelSequence) {
-    rows.push(['Chain seq', `<span class="mono">${esc(String(recon.channelSequence))}</span>${recon.confirmedBumpTo ? ` <span style="color:#f0aaaa">(bump to ${esc(String(recon.confirmedBumpTo))})</span>` : ''}`]);
+    rows.push(['Chain seq', `<span class="mono">${esc(String(recon.channelSequence))}</span>${recon.confirmedBumpTo ? ` <span style="color:#a32716">(bump to ${esc(String(recon.confirmedBumpTo))})</span>` : ''}`]);
   }
   container.innerHTML = `
     <div class="detail-grid">
@@ -457,7 +457,7 @@ function renderSequenceWindow() {
     const badgeCls = badgeClass(stateName);
     const displayState = displayStateName(stateName);
     const txHash = entry?.txHash || null;
-    const txCell = txHash ? `<a class="hash-link mono" href="${stellarExpertTxUrl(txHash)}" target="_blank" rel="noopener noreferrer" title="${esc(txHash)}">${esc(shortHash(txHash, 10, 8))}</a>` : '<span class="mono" style="color:#7f8582">—</span>';
+    const txCell = txHash ? `<a class="hash-link mono" href="${stellarExpertTxUrl(txHash)}" target="_blank" rel="noopener noreferrer" title="${esc(txHash)}">${esc(shortHash(txHash, 10, 8))}</a>` : '<span class="mono" style="color:#7a807c">—</span>';
     const bumpNote = (stateName === 'FENCED' && bumpTo) ? `<div class="seq-field"><span class="seq-field-k">Fence</span><span class="seq-field-v mono">bumpTo ${esc(String(bumpTo))}</span></div>` : '';
 
     return `
@@ -642,7 +642,7 @@ function renderTraceDetail() {
   const trace = state.activeTrace;
   const result = state.lastExecutionResult || null;
   if (!trace && !result) {
-    detail.innerHTML = '<span style="color:#8f9491">Run the agent or execute a slot manually to see a real execution trace.</span>';
+    detail.innerHTML = '<span style="color:#555c58">Run the agent or execute a slot manually to see a real execution trace.</span>';
     return;
   }
   const rows = [];
@@ -988,7 +988,7 @@ function renderDelivery() {
           <div class="kv"><span class="kv-k">Delivery ID</span><span class="kv-v">${hashCell(dr.deliveryId, 'Copy delivery ID')}</span></div>
           <div class="kv"><span class="kv-k">Tx hash</span><span class="kv-v">${hashCell(dr.txHash, 'Copy tx hash', true)}</span></div>
           <div class="kv"><span class="kv-k">Delivered at</span><span class="kv-v">${esc(fmtTime(dr.deliveredAt))}</span></div>
-          <div class="kv"><span class="kv-k">Source</span><span class="kv-v" style="color:#c5c8c2;">${esc(String(d.sourceAttribution || '—'))}</span></div>
+          <div class="kv"><span class="kv-k">Source</span><span class="kv-v" style="color:#474d49;">${esc(String(d.sourceAttribution || '—'))}</span></div>
         </div>
       </div>
       <div class="delivery-payload">
@@ -1491,10 +1491,10 @@ function renderProofContext() {
     <div class="empty-state">
       <p class="empty-title">No mandate in this session</p>
       <p class="empty-body">Issue a mandate above to create a live sequence-fenced window. A recorded testnet proof exists from a previous run.</p>
-      <div style="margin-top:14px; display:grid; gap:6px; font-size:11px; color:#c9ccc6;">
+      <div style="margin-top:14px; display:grid; gap:6px; font-size:11px; color:#3b403d; text-align:left;">
         <div><span style="color:#8f9491;">Proof issued:</span> <span class="mono">${esc(String(proof.issuedAt || '—'))}</span></div>
         <div><span style="color:#8f9491;">Settlements recorded:</span> <span class="mono">${esc(String(settlements.length))}</span></div>
-        ${settlements.slice(0, 3).map(s => `<div><span style="color:#8f9491;">Slot ${esc(String(s.slot))}:</span> ${isTxHash(s.txHash) ? `<a class="hash-link mono" href="${stellarExpertTxUrl(s.txHash)}" target="_blank" rel="noopener noreferrer">${esc(shortHash(s.txHash, 10, 8))}</a>` : '<span class="mono">—</span>'} <span style="color:#8f9491">(${esc(String(s.status || (s.verified ? 'verified' : '—')))})</span></div>`).join('')}
+        ${settlements.slice(0, 3).map(s => `<div><span style="color:#8f9491;">Slot ${esc(String(s.slot))}:</span> ${isTxHash(s.txHash) ? `<a class="hash-link mono" href="${stellarExpertTxUrl(s.txHash)}" target="_blank" rel="noopener noreferrer">${esc(shortHash(s.txHash, 10, 8))}</a>` : '<span class="mono">—</span>'} <span style="color:#555c58">(${esc(String(s.status || (s.verified ? 'verified' : '—')))})</span></div>`).join('')}
       </div>
     </div>`;
 }

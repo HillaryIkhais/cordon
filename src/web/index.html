@@ -8,7 +8,7 @@
   <title>Cordon — Spend authority without handing over a key</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -23,7 +23,7 @@
         </div>
         <div class="brand-name">
           <span class="wordmark">CORDON</span>
-          <span class="wordmark-sub">payment security for autonomous agents</span>
+          <span class="wordmark-sub">AUTHORITY FENCE / STELLAR</span>
         </div>
       </div>
       <div class="topbar-right">
@@ -39,60 +39,165 @@
       </div>
     </header>
 
+    <!-- LIVE TICKER (populated from /api/meta and proof.json) -->
+    <div class="ticker" aria-label="Live system facts">
+      <div class="ticker-label">LIVE SIGNAL</div>
+      <div class="ticker-viewport">
+        <div class="ticker-track" id="tickerTrack">
+          <span>STELLAR TESTNET · NO MONETARY VALUE</span>
+          <span>LOADING SYSTEM FACTS…</span>
+        </div>
+      </div>
+    </div>
+
     <!-- HERO -->
     <section class="hero" aria-labelledby="hero-headline">
       <div class="hero-copy">
         <p class="eyebrow">
           <span class="eyebrow-line" aria-hidden="true"></span>
-          <span>Autonomous payments, bounded by consensus</span>
+          <span>AUTONOMOUS PAYMENTS, BOUNDED BY CONSENSUS</span>
         </p>
         <h1 id="hero-headline" class="hero-title">
-          <span class="hero-title-line">Spend authority</span>
-          <span class="hero-title-line hero-title-line-accent">without handing over a key.</span>
+          <span class="kinetic-line"><span class="hero-title-line">SPEND</span></span>
+          <span class="kinetic-line"><span class="hero-title-line">AUTHORITY</span></span>
+          <span class="kinetic-line"><span class="hero-title-line hero-title-line-accent">WITHOUT A KEY.</span></span>
         </h1>
         <p class="hero-lead">
-          Cordon gives autonomous agents a finite set of pre-authorised payments.
-          Stellar enforces the boundary.
+          Cordon gives autonomous agents a finite set of pre-signed Stellar payment envelopes.
+          The agent never holds a signing identity. Sequence numbers, time bounds and
+          <code>BumpSequence</code> enforce the boundary on-chain.
         </p>
         <div class="hero-facts" aria-label="Product facts">
-          <div class="fact">
-            <span class="fact-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M7 10V7a5 5 0 0 1 10 0v3" stroke="currentColor" stroke-width="1.5"/><rect x="5" y="10" width="14" height="10" rx="1.5" stroke="currentColor" stroke-width="1.5"/><path d="M9 15h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg>
-            </span>
-            <span class="fact-label">NO AGENT PRIVATE KEYS</span>
-          </div>
-          <div class="fact">
-            <span class="fact-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 7h11M4 12h11M4 17h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><path d="M17 9l2 2 3-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/></svg>
-            </span>
-            <span class="fact-label">SEQUENCE-FENCED</span>
-          </div>
-          <div class="fact">
-            <span class="fact-icon" aria-hidden="true">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 3v4M12 17v4M4.2 7l3.5 2M16.3 15l3.5 2M4.2 17l3.5-2M16.3 9l3.5-2" stroke="currentColor" stroke-width="1.5" stroke-linecap="square"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/></svg>
-            </span>
-            <span class="fact-label">ON-CHAIN REVOCATION</span>
-          </div>
+          <div class="fact"><span class="fact-icon" aria-hidden="true">Ø</span><span class="fact-label">NO AGENT PRIVATE KEYS</span></div>
+          <div class="fact"><span class="fact-icon" aria-hidden="true">S+N</span><span class="fact-label">SEQUENCE-FENCED</span></div>
+          <div class="fact"><span class="fact-icon" aria-hidden="true">⚡</span><span class="fact-label">ON-CHAIN REVOCATION</span></div>
         </div>
       </div>
+
       <div class="hero-aside">
+        <!-- MOTION GRAPHICS STAGE: deterministic seek(t) engine in motion.js -->
+        <div class="motion-stage" id="motionStage" aria-label="Animated diagram: owner pre-signs a finite sequence of envelopes, an agent without keys submits one through the policy gate, then BumpSequence fences unspent slots">
+          <div class="motion-stage-bar">
+            <span class="motion-stage-tag">FIG 01 / CONSENSUS FENCE</span>
+            <span class="motion-stage-clock mono" id="motionClock">00.0s</span>
+          </div>
+          <svg class="motion-svg" id="motionSvg" viewBox="0 0 640 400" role="img" aria-hidden="true">
+            <defs>
+              <pattern id="mGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#2b2f2e" stroke-width="1"/>
+              </pattern>
+              <pattern id="mHazard" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="14" height="14" fill="#ff4a32"/>
+                <rect width="7" height="14" fill="#0b0b0c"/>
+              </pattern>
+            </defs>
+            <rect width="640" height="400" fill="#0b0b0c"/>
+            <rect width="640" height="400" fill="url(#mGrid)"/>
+
+            <!-- coordinates / registration -->
+            <g stroke="#4a504e" stroke-width="1.5">
+              <path d="M16 16h18M16 16v18M624 16h-18M624 16v18M16 384h18M16 384v-18M624 384h-18M624 384v-18"/>
+            </g>
+            <text x="28" y="38" fill="#7b817e" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="1.5">OWNER SIGNING DOMAIN</text>
+            <text x="430" y="38" fill="#7b817e" font-family="IBM Plex Mono, monospace" font-size="10" letter-spacing="1.5">CONSENSUS DOMAIN</text>
+
+            <!-- OWNER VAULT -->
+            <g data-m="owner">
+              <rect x="28" y="62" width="144" height="98" fill="#f4f1e7" stroke="#0b0b0c" stroke-width="3"/>
+              <rect x="35" y="69" width="144" height="98" fill="none" stroke="#d7ff3f" stroke-width="2"/>
+              <text x="42" y="88" fill="#0b0b0c" font-family="Archivo Black, sans-serif" font-size="13">OWNER</text>
+              <rect x="42" y="100" width="112" height="2" fill="#0b0b0c"/>
+              <text x="42" y="122" fill="#0b0b0c" font-family="IBM Plex Mono, monospace" font-size="10">signs N envelopes</text>
+              <text x="42" y="139" fill="#0b0b0c" font-family="IBM Plex Mono, monospace" font-size="10">seq S+1 ... S+N</text>
+              <g transform="translate(132,120)" stroke="#0b0b0c" stroke-width="2.5" fill="none">
+                <circle cx="0" cy="0" r="11"/><path d="M11 0h20M25 0v8M32 0v6"/>
+              </g>
+            </g>
+
+            <!-- ENVELOPE RACK -->
+            <g data-m="rack">
+              <rect x="208" y="58" width="224" height="280" fill="#141716" stroke="#f4f1e7" stroke-width="3"/>
+              <rect x="216" y="66" width="224" height="280" fill="none" stroke="#d7ff3f" stroke-width="2" opacity="0.7"/>
+              <text x="224" y="86" fill="#d7ff3f" font-family="Archivo Black, sans-serif" font-size="12">CHANNEL C</text>
+              <text x="224" y="102" fill="#9ba19e" font-family="IBM Plex Mono, monospace" font-size="9">PRE-SIGNED XDR · NO KEYS INSIDE</text>
+              <line x1="224" y1="112" x2="416" y2="112" stroke="#4a504e" stroke-width="2"/>
+            </g>
+
+            <!-- THREE ENVELOPE CARDS -->
+            <g data-m="env1">
+              <rect x="226" y="130" width="180" height="46" fill="#f4f1e7" stroke="#0b0b0c" stroke-width="3"/>
+              <rect x="232" y="136" width="180" height="46" fill="none" stroke="#d7ff3f" stroke-width="1.5"/>
+              <text x="238" y="152" fill="#0b0b0c" font-family="Archivo Black, sans-serif" font-size="11">S+1</text>
+              <text x="286" y="152" fill="#0b0b0c" font-family="IBM Plex Mono, monospace" font-size="9">MEMOHASH · maxTime</text>
+              <text x="238" y="168" fill="#555c59" font-family="IBM Plex Mono, monospace" font-size="9">OWNER + PAYER SIGNATURE</text>
+            </g>
+            <g data-m="env2">
+              <rect x="226" y="190" width="180" height="46" fill="#f4f1e7" stroke="#0b0b0c" stroke-width="3"/>
+              <rect x="232" y="196" width="180" height="46" fill="none" stroke="#d7ff3f" stroke-width="1.5"/>
+              <text x="238" y="212" fill="#0b0b0c" font-family="Archivo Black, sans-serif" font-size="11">S+2</text>
+              <text x="286" y="212" fill="#0b0b0c" font-family="IBM Plex Mono, monospace" font-size="9">MEMOHASH · maxTime</text>
+              <text x="238" y="228" fill="#555c59" font-family="IBM Plex Mono, monospace" font-size="9">OWNER + PAYER SIGNATURE</text>
+            </g>
+            <g data-m="env3">
+              <rect x="226" y="250" width="180" height="46" fill="#f4f1e7" stroke="#0b0b0c" stroke-width="3"/>
+              <rect x="232" y="256" width="180" height="46" fill="none" stroke="#d7ff3f" stroke-width="1.5"/>
+              <text x="238" y="272" fill="#0b0b0c" font-family="Archivo Black, sans-serif" font-size="11">S+3</text>
+              <text x="286" y="272" fill="#0b0b0c" font-family="IBM Plex Mono, monospace" font-size="9">MEMOHASH · maxTime</text>
+              <text x="238" y="288" fill="#555c59" font-family="IBM Plex Mono, monospace" font-size="9">OWNER + PAYER SIGNATURE</text>
+            </g>
+
+            <!-- POLICY GATE + BEAM -->
+            <path data-m="beam" d="M406 153 H468" stroke="#d7ff3f" stroke-width="4" stroke-dasharray="9 6" fill="none"/>
+            <g data-m="gate">
+              <rect x="456" y="112" width="156" height="82" fill="#d7ff3f" stroke="#0b0b0c" stroke-width="3"/>
+              <text x="468" y="134" fill="#0b0b0c" font-family="Archivo Black, sans-serif" font-size="12">POLICY GATE</text>
+              <text x="468" y="152" fill="#0b0b0c" font-family="IBM Plex Mono, monospace" font-size="9">11 ORDERED CHECKS</text>
+              <text x="468" y="168" fill="#0b0b0c" font-family="IBM Plex Mono, monospace" font-size="9">RELEASES EXACT XDR</text>
+              <text x="468" y="184" fill="#0b0b0c" font-family="IBM Plex Mono, monospace" font-size="9">NEVER CONSTRUCTS TX</text>
+            </g>
+
+            <!-- AGENT (NO KEYS) -->
+            <g data-m="agent">
+              <rect x="456" y="214" width="156" height="92" fill="#f4f1e7" stroke="#0b0b0c" stroke-width="3"/>
+              <text x="468" y="236" fill="#0b0b0c" font-family="Archivo Black, sans-serif" font-size="12">AGENT</text>
+              <text x="468" y="254" fill="#0b0b0c" font-family="IBM Plex Mono, monospace" font-size="9">PROPOSES OFFER/SLOT</text>
+              <text x="468" y="270" fill="#0b0b0c" font-family="IBM Plex Mono, monospace" font-size="9">HOLDS ZERO SECRETS</text>
+              <g transform="translate(578,278)" stroke="#ff4a32" stroke-width="3" fill="none">
+                <circle cx="0" cy="0" r="12"/><path d="M-8 -8 L8 8"/>
+              </g>
+              <text x="468" y="294" fill="#ff4a32" font-family="Archivo Black, sans-serif" font-size="10">NO SIGNING IDENTITY</text>
+            </g>
+
+            <!-- TRAVELLING ENVELOPE -->
+            <g data-m="live">
+              <rect x="-26" y="-13" width="52" height="26" fill="#d7ff3f" stroke="#0b0b0c" stroke-width="2.5"/>
+              <text x="-18" y="5" fill="#0b0b0c" font-family="Archivo Black, sans-serif" font-size="10">XDR</text>
+            </g>
+
+            <!-- RECEIPT STAMP -->
+            <g data-m="receipt">
+              <rect x="456" y="318" width="156" height="40" fill="#f4f1e7" stroke="#0b0b0c" stroke-width="3"/>
+              <text x="468" y="343" fill="#0b0b0c" font-family="Archivo Black, sans-serif" font-size="12">RECEIPT ✓</text>
+            </g>
+
+            <!-- BUMPSEQUENCE FENCE -->
+            <g data-m="fence">
+              <rect x="216" y="234" width="224" height="104" fill="url(#mHazard)" opacity="0.92"/>
+              <rect x="224" y="256" width="208" height="60" fill="#0b0b0c" stroke="#ff4a32" stroke-width="3"/>
+              <text x="234" y="279" fill="#ff4a32" font-family="Archivo Black, sans-serif" font-size="13">BUMPSEQUENCE</text>
+              <text x="234" y="300" fill="#f4f1e7" font-family="IBM Plex Mono, monospace" font-size="10">UNSPENT → tx_bad_seq</text>
+            </g>
+          </svg>
+          <div class="motion-stage-foot">
+            <span>ISSUE</span><span>→</span><span>EXECUTE</span><span>→</span><span>REVOKE</span><span>→</span><span>VERIFY</span>
+          </div>
+        </div>
+
         <div class="hero-aside-card">
-          <div class="aside-row">
-            <span class="aside-k">Mode</span>
-            <span class="aside-v" id="metaMode">—</span>
-          </div>
-          <div class="aside-row">
-            <span class="aside-k">Horizon</span>
-            <span class="aside-v mono" id="metaHorizon">—</span>
-          </div>
-          <div class="aside-row">
-            <span class="aside-k">Agent model</span>
-            <span class="aside-v mono" id="metaModel">—</span>
-          </div>
-          <div class="aside-row">
-            <span class="aside-k">Policy steps</span>
-            <span class="aside-v" id="metaPolicy">—</span>
-          </div>
+          <div class="aside-row"><span class="aside-k">MODE</span><span class="aside-v" id="metaMode">—</span></div>
+          <div class="aside-row"><span class="aside-k">HORIZON</span><span class="aside-v mono" id="metaHorizon">—</span></div>
+          <div class="aside-row"><span class="aside-k">AGENT MODEL</span><span class="aside-v mono" id="metaModel">—</span></div>
+          <div class="aside-row"><span class="aside-k">POLICY STEPS</span><span class="aside-v" id="metaPolicy">—</span></div>
           <div class="aside-divider"></div>
           <p class="aside-note" id="metaNote">Loading system metadata…</p>
         </div>
@@ -103,12 +208,12 @@
       <!-- WORKSPACE: MANDATE + SEQUENCE WINDOW -->
       <div class="workspace-grid">
         <!-- LEFT: MANDATE / ISSUE -->
-        <section class="panel panel-mandate" aria-labelledby="mandate-heading">
+        <section class="panel panel-mandate reveal" aria-labelledby="mandate-heading">
           <div class="panel-head">
             <div class="panel-head-left">
               <span class="panel-index">01</span>
               <div>
-                <p class="panel-eyebrow">Authority envelope</p>
+                <p class="panel-eyebrow">AUTHORITY ENVELOPE</p>
                 <h2 id="mandate-heading" class="panel-title">Mandate</h2>
               </div>
             </div>
@@ -156,6 +261,7 @@
                   <div class="form-actions">
                     <button type="submit" class="btn btn-primary" id="issueBtn">
                       <span class="btn-label">Issue mandate</span>
+                      <span class="btn-arrow" aria-hidden="true">↗</span>
                     </button>
                     <p class="form-hint">Funds testnet accounts via Friendbot when needed.</p>
                   </div>
@@ -168,8 +274,7 @@
                 <div class="details-block-head">
                   <h3 class="subhead">Active mandate</h3>
                   <button type="button" class="btn btn-ghost btn-small" id="refreshMandateBtn" title="Refresh mandate state">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="vertical-align:-2px"><path d="M20 7v5h-5M4 17v-5h5" stroke="currentColor" stroke-width="1.5"/><path d="M20 12a8 8 0 0 0-13.66-5.66L4 9m0 3a8 8 0 0 0 13.66 5.66L20 15" stroke="currentColor" stroke-width="1.5"/></svg>
-                    Refresh
+                    <span class="btn-label">↻ Refresh</span>
                   </button>
                 </div>
                 <div id="mandateDetails" class="mandate-details">
@@ -184,12 +289,12 @@
         </section>
 
         <!-- RIGHT: SEQUENCE WINDOW -->
-        <section class="panel panel-window" aria-labelledby="window-heading">
+        <section class="panel panel-window reveal" aria-labelledby="window-heading">
           <div class="panel-head">
             <div class="panel-head-left">
               <span class="panel-index">02</span>
               <div>
-                <p class="panel-eyebrow">On-chain boundary</p>
+                <p class="panel-eyebrow">ON-CHAIN BOUNDARY</p>
                 <h2 id="window-heading" class="panel-title">Sequence window</h2>
               </div>
             </div>
@@ -221,6 +326,7 @@
               <div class="revoke-bar-actions">
                 <button type="button" class="btn btn-danger" id="revokeBtn" disabled>
                   <span class="btn-label">Revoke unspent slots</span>
+                  <span class="btn-arrow" aria-hidden="true">×</span>
                 </button>
               </div>
             </div>
@@ -231,12 +337,12 @@
       <!-- EXECUTION + SECURITY LAB -->
       <div class="workspace-grid">
         <!-- AGENT EXECUTION -->
-        <section class="panel panel-agent" aria-labelledby="agent-heading">
+        <section class="panel panel-agent reveal" aria-labelledby="agent-heading">
           <div class="panel-head">
             <div class="panel-head-left">
               <span class="panel-index">03</span>
               <div>
-                <p class="panel-eyebrow">Autonomous execution</p>
+                <p class="panel-eyebrow">AUTONOMOUS EXECUTION</p>
                 <h2 id="agent-heading" class="panel-title">Agent execution</h2>
               </div>
             </div>
@@ -255,6 +361,7 @@
               <div class="agent-buttons">
                 <button type="button" class="btn btn-primary" id="runAgentBtn">
                   <span class="btn-label">Run autonomous agent</span>
+                  <span class="btn-arrow" aria-hidden="true">▶</span>
                 </button>
                 <button type="button" class="btn btn-secondary" id="proposeAgentBtn">
                   <span class="btn-label">Propose only</span>
@@ -308,18 +415,19 @@
         </section>
 
         <!-- SECURITY LAB -->
-        <section class="panel panel-lab" aria-labelledby="lab-heading">
+        <section class="panel panel-lab reveal" aria-labelledby="lab-heading">
           <div class="panel-head">
             <div class="panel-head-left">
               <span class="panel-index">04</span>
               <div>
-                <p class="panel-eyebrow">Adversarial verification</p>
+                <p class="panel-eyebrow">ADVERSARIAL VERIFICATION</p>
                 <h2 id="lab-heading" class="panel-title">Security lab</h2>
               </div>
             </div>
             <div class="panel-head-right">
               <button type="button" class="btn btn-secondary" id="runAttacksBtn">
                 <span class="btn-label">Run attack suite</span>
+                <span class="btn-arrow" aria-hidden="true">⚡</span>
               </button>
             </div>
           </div>
@@ -327,26 +435,11 @@
             <p class="panel-lead">Each attack is executed against the active mandate. Results are reported honestly: <span class="tag-inline tag-inline-executed">EXECUTED</span> <span class="tag-inline tag-inline-blocked">BLOCKED</span> <span class="tag-inline tag-inline-failed">FAILED</span> <span class="tag-inline tag-inline-skipped">SKIPPED</span>. A skipped attack is never counted as blocked.</p>
 
             <div class="lab-summary" id="labSummary" aria-label="Attack summary">
-              <div class="summary-stat">
-                <span class="summary-num" id="sumTotal">—</span>
-                <span class="summary-label">Total</span>
-              </div>
-              <div class="summary-stat">
-                <span class="summary-num summary-num-ok" id="sumBlocked">—</span>
-                <span class="summary-label">Blocked</span>
-              </div>
-              <div class="summary-stat">
-                <span class="summary-num summary-num-bad" id="sumFailed">—</span>
-                <span class="summary-label">Failed</span>
-              </div>
-              <div class="summary-stat">
-                <span class="summary-num summary-num-warn" id="sumSkipped">—</span>
-                <span class="summary-label">Skipped</span>
-              </div>
-              <div class="summary-stat">
-                <span class="summary-num summary-num-muted" id="sumExecuted">—</span>
-                <span class="summary-label">Executed</span>
-              </div>
+              <div class="summary-stat"><span class="summary-num" id="sumTotal">—</span><span class="summary-label">Total</span></div>
+              <div class="summary-stat"><span class="summary-num summary-num-ok" id="sumBlocked">—</span><span class="summary-label">Blocked</span></div>
+              <div class="summary-stat"><span class="summary-num summary-num-bad" id="sumFailed">—</span><span class="summary-label">Failed</span></div>
+              <div class="summary-stat"><span class="summary-num summary-num-warn" id="sumSkipped">—</span><span class="summary-label">Skipped</span></div>
+              <div class="summary-stat"><span class="summary-num summary-num-muted" id="sumExecuted">—</span><span class="summary-label">Executed</span></div>
             </div>
             <div id="labFeedback" class="inline-feedback" role="status" aria-live="polite"></div>
 
@@ -371,18 +464,19 @@
         </section>
       </div>
       <!-- RECEIPT & VERIFICATION -->
-      <section class="panel panel-receipt" aria-labelledby="receipt-heading">
+      <section class="panel panel-receipt reveal" aria-labelledby="receipt-heading">
         <div class="panel-head">
           <div class="panel-head-left">
             <span class="panel-index">05</span>
             <div>
-              <p class="panel-eyebrow">Independent proof</p>
+              <p class="panel-eyebrow">INDEPENDENT PROOF</p>
               <h2 id="receipt-heading" class="panel-title">Receipt &amp; verification</h2>
             </div>
           </div>
           <div class="panel-head-right">
             <button type="button" class="btn btn-secondary" id="verifyBtn">
               <span class="btn-label">Verify receipt</span>
+              <span class="btn-arrow" aria-hidden="true">✓</span>
             </button>
           </div>
         </div>
@@ -421,12 +515,12 @@
       </section>
 
       <!-- DELIVERY / RESOURCE -->
-      <section class="panel panel-delivery" aria-labelledby="delivery-heading">
+      <section class="panel panel-delivery reveal" aria-labelledby="delivery-heading">
         <div class="panel-head">
           <div class="panel-head-left">
             <span class="panel-index">06</span>
             <div>
-              <p class="panel-eyebrow">Paid resource</p>
+              <p class="panel-eyebrow">PAID RESOURCE</p>
               <h2 id="delivery-heading" class="panel-title">Provider delivery</h2>
             </div>
           </div>
@@ -448,7 +542,7 @@
 
     <footer class="footer" role="contentinfo">
       <div class="footer-left">
-        <p class="footer-brand"><span class="footer-wordmark">CORDON</span> <span class="footer-sep">/</span> <span class="footer-tag">Autonomous payment security on Stellar</span></p>
+        <p class="footer-brand"><span class="footer-wordmark">CORDON</span> <span class="footer-sep">/</span> <span class="footer-tag">AUTONOMOUS PAYMENT SECURITY ON STELLAR</span></p>
         <p class="footer-note">The agent receives signed envelopes, never private keys. Authority is enforced by Stellar consensus: sequence numbers, time bounds, and BumpSequence revocation. Not a server flag. Not an LLM.</p>
       </div>
       <div class="footer-right">
@@ -461,5 +555,6 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   <script type="module" src="app.js"></script>
+  <script type="module" src="motion.js"></script>
 </body>
 </html>
