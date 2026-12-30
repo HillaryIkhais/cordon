@@ -33,7 +33,8 @@ if not Path(FFPROBE).exists():
 
 W, H, FPS = 1920, 1080, 30
 STRIP_W, STRIP_H, STRIP_Y = 1920, 204, 876
-VIDEO_BITRATE = '14M'
+VIDEO_BITRATE = '9M'
+FINAL_BITRATE = '2.6M'
 AUDIO_BITRATE = '192k'
 
 INK = (17, 18, 20, 255)
@@ -381,7 +382,7 @@ def build_cut(name: str, beat_ids, all_beats):
            '-framerate', str(FPS), '-i', 'pipe:0',
            '-filter_complex', f'[0:v][1:v]overlay=0:{STRIP_Y}:eof_action=pass,format=yuv420p[vout]',
            '-map', '[vout]', '-map', '0:a',
-           '-c:v', 'libx264', '-preset', 'medium', '-b:v', VIDEO_BITRATE,
+           '-c:v', 'libx264', '-preset', 'medium', '-b:v', FINAL_BITRATE,
            '-pix_fmt', 'yuv420p', '-r', str(FPS),
            '-c:a', 'copy', '-movflags', '+faststart', str(final)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
