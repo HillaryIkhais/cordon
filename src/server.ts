@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, stat, mkdir, writeFile, unlink } from 'node:fs/promises';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { join, extname } from 'node:path';
 import { Hono } from 'hono';
@@ -26,7 +26,9 @@ import {
   initStore, storeState, saveBundle, getBundle, listBundles, listBundlesForSession, publicBundleView,
   saveReceipt, getReceipt, listReceipts, saveRevocation, getRevocations,
   saveIdempotency, getIdempotency, saveTrace, listTracesForSession, getSession as getSessionRecord, listSessionIds, touchSession, flush, DATA_KEY_EPHEMERAL,
+  saveAllocation, getAllocation, listAllocations, deleteAllocation,
 } from './store.ts';
+import type { AllocationRecord } from './store.ts';
 import type { MandateBundle, SettlementReceipt, AgentCapability, Mandate, SubmitResult } from './protocol.ts';
 import {
   PORT, HORIZON_URL, OLLAMA_URL, OLLAMA_MODEL,
@@ -57,6 +59,35 @@ const app = new Hono<any>();
 const rateWindows = new Map<string, number[]>();
 const channelLocks = new Map<string, Promise<unknown>>();
 const inFlight = new Map<string, Promise<Response>>();
+const allocationLocks = new Set<string>(); // process-local guard; persistent allocation records are the cross-restart source of truth
+const DATA_DIR_PATH = process.env.CORDON_DATA_DIR ?? join(process.cwd(), 'data');
+const ALLOC_LOCK_DIR = join(DATA_DIR_PATH, 'locks');
+
+async function acquireAllocationFileLock(parentMandateId: string, timeoutMs = 15_000): Promise<() => Promise<void>> {
+  await mkdir(ALLOC_LOCK_DIR, { recursive: true });
+  const lockPath = join(ALLOC_LOCK_DIR, `alloc-${parentMandateId}.lock`);
+  const start = Date.now();
+  while (true) {
+    try {
+      await writeFile(lockPath, JSON.stringify({ pid: process.pid, at: new Date().toISOString() }), { flag: 'wx' });
+      return async () => { await unlink(lockPath).catch(() => {}); };
+    } catch (e: any) {
+      if (e?.code !== 'EEXIST') throw e;
+      // stale lock breaker
+      try {
+        const st = await stat(lockPath);
+        if (Date.now() - st.mtimeMs > 60_000) {
+          await unlink(lockPath).catch(() => {});
+          continue;
+        }
+      } catch {}
+      if (Date.now() - start > timeoutMs) {
+        throw new Error('Timed out waiting for parent allocation lock');
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+}
 
 function withChannelLock<T>(channel: string, fn: () => Promise<T>): Promise<T> {
   const prev = channelLocks.get(channel) ?? Promise.resolve();
@@ -158,6 +189,77 @@ async function readJson(c: any, schema: z.ZodTypeAny): Promise<{ ok: true; data:
     return { ok: false, response: c.json({ ok: false, code: 'NETWORK_ERROR', message: 'Schema validation failed', issues: parsed.error.issues.slice(0, 5) }, 400) };
   }
   return { ok: true, data: parsed.data };
+}
+
+async function recoverPendingAllocation(record: AllocationRecord, requestId: string): Promise<
+  | { ok: true }
+  | { ok: false; status: number; code: string; message: string }
+> {
+  const fresh = getAllocation(record.allocationId);
+  if (!fresh || fresh.status !== 'pending') return { ok: true };
+
+  // If the child was already saved, just complete the record.
+  if (getBundle(fresh.childMandateId)) {
+    fresh.status = 'completed';
+    fresh.updatedAt = new Date().toISOString();
+    await saveAllocation(fresh);
+    return { ok: true };
+  }
+
+  const parent = getBundle(fresh.parentMandateId);
+  if (!parent) {
+    fresh.status = 'failed';
+    fresh.error = 'Parent mandate missing during recovery';
+    fresh.updatedAt = new Date().toISOString();
+    await saveAllocation(fresh);
+    return { ok: false, status: 409, code: 'NETWORK_ERROR', message: 'Pending allocation references missing parent; cannot recover safely' };
+  }
+
+  let recon;
+  try {
+    recon = await reconcileMandate(parent.mandate, ledger);
+  } catch (e) {
+    return { ok: false, status: 503, code: 'NETWORK_ERROR', message: `Cannot recover pending allocation: ${e instanceof Error ? e.message : String(e)}` };
+  }
+
+  const bySeq = new Map(recon.entries.map((e: any) => [String(e.seq), e]));
+  const fenced = fresh.fencedSeqs.every((seq) => {
+    const entry = bySeq.get(String(seq));
+    return entry && (entry.state === 'FENCED' || entry.state === 'SETTLED');
+  });
+  const stillPending = fresh.fencedSeqs.every((seq) => bySeq.get(String(seq))?.state === 'PENDING');
+
+  if (fenced) {
+    // On-chain fence is in effect; complete by saving the intended child bundle.
+    if (!fresh.childBundle) {
+      fresh.status = 'failed';
+      fresh.error = 'Fence confirmed on-chain but child bundle missing from allocation record';
+      fresh.updatedAt = new Date().toISOString();
+      await saveAllocation(fresh);
+      return { ok: false, status: 409, code: 'NETWORK_ERROR', message: 'Allocation fence confirmed on-chain but child bundle is missing; manual recovery required' };
+    }
+    await saveBundle(fresh.childBundle);
+    fresh.status = 'completed';
+    fresh.updatedAt = new Date().toISOString();
+    await saveAllocation(fresh);
+    return { ok: true };
+  }
+
+  if (stillPending && !fresh.txHash) {
+    // No evidence bump landed; safe to mark failed and allow retry.
+    fresh.status = 'failed';
+    fresh.error = 'Allocation interrupted before on-chain fence confirmation';
+    fresh.updatedAt = new Date().toISOString();
+    await saveAllocation(fresh);
+    return { ok: true };
+  }
+
+  return {
+    ok: false,
+    status: 409,
+    code: 'NETWORK_ERROR',
+    message: `Allocation ${fresh.allocationId} is ambiguous (txHash=${fresh.txHash ?? 'none'}). Refusing to double-allocate; verify parent reconciliation before retrying.`,
+  };
 }
 
 function fail(c: any, status: number, code: string, message: string, requestId: string, extra: Record<string, unknown> = {}) {
@@ -410,6 +512,24 @@ app.post('/api/mandates', async (c) => {
   bundle.sessionId = sessionId;
 
   if (parentBundle) {
+    if (allocationLocks.has(parentBundle.mandate.mandateId)) {
+      return fail(c, 409, 'NETWORK_ERROR', 'Another allocation is in progress for this parent mandate; retry after it completes', requestId);
+    }
+    let releaseFileLock: (() => Promise<void>) | undefined;
+    try {
+      releaseFileLock = await acquireAllocationFileLock(parentBundle.mandate.mandateId);
+    } catch (e) {
+      return fail(c, 409, 'NETWORK_ERROR', e instanceof Error ? e.message : 'Allocation lock unavailable', requestId);
+    }
+    allocationLocks.add(parentBundle.mandate.mandateId);
+    try {
+    // Recover any interrupted allocation (bump succeeded but child not saved).
+    const pendingAlloc = listAllocations(parentBundle.mandate.mandateId).find((a) => a.status === 'pending');
+    if (pendingAlloc) {
+      const recovered = await recoverPendingAllocation(pendingAlloc, requestId);
+      if (!recovered.ok) return fail(c, recovered.status, recovered.code as any, recovered.message, requestId);
+    }
+
     const byId = new Map(listBundles().map((b) => [b.mandate.mandateId, b.mandate]));
     const chain = ancestorChain(bundle.mandate, byId);
     if (!chain.ok) return fail(c, 400, chain.code ?? 'DELEGATION_WIDENING', chain.message ?? 'Invalid parent chain', requestId);
@@ -451,14 +571,47 @@ app.post('/api/mandates', async (c) => {
         }
       }
       const bumpTo = toFence[toFence.length - 1].seq; // fence allocated prefix
-      const rev = await revokeMandate(parentBundle.mandate.channel, parentBundle.channelSecret!, bumpTo, ledger);
-      return { ok: true as const, rev, bumpTo, fencedSlots: toFence.map((e: any) => e.slot) };
+      const allocRecord: AllocationRecord = {
+        allocationId: randomUUID(),
+        parentMandateId: parentBundle.mandate.mandateId,
+        childMandateId: bundle.mandate.mandateId,
+        sessionId,
+        bumpTo,
+        fencedSeqs: toFence.map((e: any) => String(e.seq)),
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        childBundle: bundle,
+      };
+      await saveAllocation(allocRecord);
+      try {
+        const rev = await revokeMandate(parentBundle.mandate.channel, parentBundle.channelSecret!, bumpTo, ledger);
+        allocRecord.txHash = rev.hash;
+        allocRecord.ledger = rev.ledger;
+        allocRecord.updatedAt = new Date().toISOString();
+        await saveAllocation(allocRecord);
+        return { ok: true as const, allocRecord };
+      } catch (e) {
+        // If bump failed, mark failed so slot can be retried (no on-chain fence).
+        allocRecord.status = 'failed';
+        allocRecord.error = e instanceof Error ? e.message : String(e);
+        allocRecord.updatedAt = new Date().toISOString();
+        await saveAllocation(allocRecord);
+        throw e;
+      }
     });
     if (!allocation.ok) return fail(c, allocation.status, allocation.code as any, allocation.message, requestId);
-    // NOTE: we intentionally do NOT save a "revocation" record here. This is a
-    // partial allocation bump (ledger-enforced conservation), not a full mandate
-    // revocation. Saving it would make ancestor checks treat the parent as
-    // revoked and would block remaining parent/child execution.
+    // Persist child, then mark allocation completed.
+    await saveBundle(bundle);
+    allocation.allocRecord.status = 'completed';
+    allocation.allocRecord.updatedAt = new Date().toISOString();
+    await saveAllocation(allocation.allocRecord);
+    await touchSession(sessionId, bundle.mandate.mandateId);
+    return c.json({ ok: true, ...publicBundleView(bundle), channelPublic: bundle.mandate.channel, payerPublic: bundle.mandate.payer, funding, requestId, allocation: { parentMandateId: parentBundle.mandate.mandateId, fencedSeqs: allocation.allocRecord.fencedSeqs, bumpTxHash: allocation.allocRecord.txHash } });
+    } finally {
+      allocationLocks.delete(parentBundle.mandate.mandateId);
+      if (releaseFileLock) await releaseFileLock();
+    }
   }
 
   await saveBundle(bundle);

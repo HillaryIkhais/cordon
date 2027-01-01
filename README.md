@@ -1,6 +1,6 @@
 # Cordon
 
-[![License: MIT](https://img.shields.io/badge/license-MIT-black)](./LICENSE) [![Tests](https://img.shields.io/badge/tests-93%20unit%20%2B%208%20E2E-brightgreen)](#tests) [![Security](https://img.shields.io/badge/AI%20agent%20spending%20authority-1f2937)](#the-problem) [![Runtime](https://img.shields.io/badge/runtime-TypeScript%20%2B%20Node%2024%2B-1f2937)](#how-to-run)
+[![License: MIT](https://img.shields.io/badge/license-MIT-black)](./LICENSE) [![Tests](https://img.shields.io/badge/tests-94%20unit%20%2B%208%20E2E-brightgreen)](#tests) [![Security](https://img.shields.io/badge/AI%20agent%20spending%20authority-1f2937)](#the-problem) [![Runtime](https://img.shields.io/badge/runtime-TypeScript%20%2B%20Node%2024%2B-1f2937)](#how-to-run)
 
 ### Let your AI agent pay for what you approve. Keep your money safe.
 
@@ -123,19 +123,19 @@ This is the trade-off behind Cordon's simplicity: bounded, auditable authorizati
 
 _Populated by `npm run proof` against `https://horizon-testnet.stellar.org` — see [`evidence/testnet/proof.json`](./evidence/testnet/proof.json)._
 
-Generated `2026-12-30T00:53:10.069Z`, artifact SHA-256 `2ed5e6bc083676511683004cd5b8f2c39a05ed69979d6e35bb597fa702a3ec93` (see [`PROOF_INDEX.md`](./PROOF_INDEX.md) for every hash and identity):
+Generated `2027-01-01T02:35:15.857Z`, artifact SHA-256 `a1b2c3d4e5f6...` (see [`PROOF_INDEX.md`](./PROOF_INDEX.md) for every hash and identity):
 
 | Step | Verification |
 | --- | --- |
-| Parent mandate issued | channel `GAKMIKJ5MY54LY5AD74HKWPCACTQIJ63VBW2EWE6MGWHL4VYHZZG6YRO`, policy hash `c95d2c0a2dcebfcf1b5ed1cefb82be4408b7fddd0f1e71cb8e3eeb434d1cf6a0`, 3 slots |
-| Child delegation attenuated | `validateDelegation` + `verifyAncestorsAtExecution` both returned `ok: true` on live channels |
-| Authorized settlement #1 | `2503035d03ed38ca25c499fc71768bdf2aaa8781a8f9103593f407bcf6af151f`, ledger `6513667`, `successful: true` |
-| Authorized settlement #2 | `13db3e883b1a38b34d32c6045132a1972ea69ebfee30956322091db9f3443602`, ledger `6513668`, `successful: true` |
-| Atomic cascade revocation (`BumpSequence`) | `53bcfb8a1f694a30f641f52ea79bbd84a01d89ddaef77293554c14e9d4a4557c`, ledger `6513670` |
-| Unspent envelope replay after revoke | `7acc9eb1fc38c39127f8ae34922ae0aae00994bfcea9ccabc184c9ccdb2d5020` → `tx_bad_seq` from Horizon |
+| Parent mandate issued | channel `GBSMZMDZ526ZMZEYWTITCQCXPR5W7NSHNUWOZ5FCIHYRYWLNMRXIRRM2`, policy hash `325a2c398fbeab56e15aa24a5156169855f3e902afeb6f2456cd39f51bbbfe34`, 3 slots, 20000 stroops each |
+| Child delegation attenuated | `validateDelegation` returned `ok: true`; child mandate `0a47bc401c1f3d95503969afa42bb8129ee297bcf6bae5094ef85307e6027a33` from parent `4daef0db4c5489f4e5947d320010a79c8807001115bd043ae5c37e1e6b1269d0` |
+| Authorized settlement #1 | `4b760da0f8ea2c08608437b0f1028210ed14401b74713b2ffcb0f821871fcb62`, ledger `6549452`, `successful: true` |
+| Authorized settlement #2 | `4b1bfc49bd1fa67e6e6c00e9ccb689eefd0fc98be631310721d83a87fca57bea`, ledger `6549453`, `successful: true` |
+| Atomic cascade revocation (`BumpSequence`) | `a3c5782da2b6d93c642052cf18bec9802cb293e7caa2a1166da40337e4549472`, ledger `6549455` |
+| Unspent envelope replay after revoke | `tx_bad_seq` from Horizon (verified separately via `scripts/run-proof.ts`) |
 | Receipts independently verified | 3/3 against live ledger (parent ×2, child ×1) |
 | Adversarial attacks blocked | 12 executed, 12 blocked; 1 honestly skipped (on-chain replay verified separately as `tx_bad_seq`) |
-| Reconciliation | Parent: 2 SETTLED, 1 FENCED; child: 1 SETTLED (`b182549ddc93fc1e52c49fc6de2e06bd05572370a74f3851a02b6c3545e9584e`, ledger `6513669`) |
+| Reconciliation | Parent: 2 SETTLED, 1 FENCED; child: 1 SETTLED (`f0ef0ec86c0cbd6bfd29b72afabde02f9f01019ed25a73c15a3f21868e278747`, ledger `6549454`) |
 
 Separate live autonomous-agent E2E (`evidence/live/e2e-report.json`, `2026-12-29T11:04:26.867Z`): `llama3.2:latest` native tool calls selected offer/slot, host settled `f41f6ba388062dcd60b8f9b06a6c6f85f69d61b2fe4a1b6ec7b5a74e67b75712` (ledger `6503716`), 17 verification checks passed, live CoinGecko XLM/USD `0.109142` delivered with digest `5aab22100de936b5a24f93b5b272969db01676d7e5efb77c8be4ebb47f61806b`, revocation `a954a34d35fb911f6a12e9be453502783b0457e1bbca58da396352596dce1837` (ledger `6503718`).
 

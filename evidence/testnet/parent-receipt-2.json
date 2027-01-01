@@ -1,24 +1,24 @@
 {
-  "receiptId": "ec295bdb2c8c7dc00231c9ee4cf5cd003b3455891429b946c34ca8ff22707342",
+  "receiptId": "4c67567dce24c4b013ee0df9b78c5fca29211f36004e0a2773ee14f3ee1df6eb",
   "version": 1,
-  "mandateId": "64684a572f4000280d0862f788de10dfc15d7279d8d445c78834e65e46b3bd06",
-  "policyHash": "c95d2c0a2dcebfcf1b5ed1cefb82be4408b7fddd0f1e71cb8e3eeb434d1cf6a0",
+  "mandateId": "4daef0db4c5489f4e5947d320010a79c8807001115bd043ae5c37e1e6b1269d0",
+  "policyHash": "325a2c398fbeab56e15aa24a5156169855f3e902afeb6f2456cd39f51bbbfe34",
   "slot": 2,
-  "seq": "27975978152099842",
-  "channel": "GAKMIKJ5MY54LY5AD74HKWPCACTQIJ63VBW2EWE6MGWHL4VYHZZG6YRO",
-  "payer": "GB5JPTHJQUYWLIXM7OJMDLCAKB5HDPVB63DO5MJNEYKBGEP2P2WNO6BK",
-  "destination": "GAYSLKUTKZSASEBTZELS3ABJXU2X23YQTG322LEV6E363YIFAUKQ3HFZ",
+  "seq": "28129673556787202",
+  "channel": "GBSMZMDZ526ZMZEYWTITCQCXPR5W7NSHNUWOZ5FCIHYRYWLNMRXIRRM2",
+  "payer": "GBIIL46ZWVZXM3IP7TD7NVGXLSEYRTLLJAWBB7NUSPJKE3Z3T6WENKQG",
+  "destination": "GD6JYVL5R6QNEXEYP2AAV2RGG5QDW5HTTMQ2L5RMNFAKVCT7CFAW4MXZ",
   "amountStroops": "20000",
-  "maxTime": 1798592590,
-  "commitmentHash": "6d73628d3ddb870cbcf69009984e6558189cd527c1513e393a8f19f5db56d302",
-  "txHash": "13db3e883b1a38b34d32c6045132a1972ea69ebfee30956322091db9f3443602",
-  "ledger": 6513668,
+  "maxTime": 1798771515,
+  "commitmentHash": "e5da62a4281dd2e6c4343ec69d664ded7cbfa62a457b01b369a42f5c0e14a9a8",
+  "txHash": "4b1bfc49bd1fa67e6e6c00e9ccb689eefd0fc98be631310721d83a87fca57bea",
+  "ledger": 6549453,
   "settlementMode": "stellar-testnet",
-  "createdAt": "2026-12-30T00:53:22.736Z",
+  "createdAt": "2027-01-01T02:35:28.435Z",
   "resource": {
     "kind": "api",
     "digest": "sha256:demo-resource-2"
   },
-  "auditorPublicKey": "bdc8a8e5ca4f345391f8c9081de7881ffc2138ac19fef6991fd0cf363b9fcba8",
-  "auditorSignature": "5e01c29a0ef319404a32337bdc6425120db11fc44bcb3db49a098ab8e76ded1ec349532dc172d6b38f30faca6569539b30244238021b3fc7b5f2cedab214fb03"
+  "auditorPublicKey": "a02d191b7e619b44d8da9805d5497435ec881849adbb3deedf692c9c85bdb347",
+  "auditorSignature": "d6d45d7d0fc6cae33d37c43cf913809ed0f8b6008b3d149d555629ad5dc771fc1d5b2b40156dd2449629bc00d02657c996ed8f521f00554c6004edf50a66c301"
 }

@@ -64,6 +64,22 @@ interface RevocationEntry {
   channel?: string;
 }
 
+export interface AllocationRecord {
+  allocationId: string;
+  parentMandateId: string;
+  childMandateId: string;
+  sessionId: string;
+  bumpTo: string;
+  fencedSeqs: string[];
+  status: 'pending' | 'completed' | 'failed';
+  txHash?: string;
+  ledger?: number;
+  createdAt: string;
+  updatedAt: string;
+  childBundle?: MandateBundle;
+  error?: string;
+}
+
 interface StoreDoc {
   version: 1;
   bundles: Record<string, MandateBundle>;
@@ -72,6 +88,7 @@ interface StoreDoc {
   idempotency: Record<string, { key: string; response: unknown; createdAt: string }>;
   traces: Record<string, AgentTrace>;
   sessions: Record<string, { createdAt: string; lastSeenAt: string; mandateIds: string[] }>;
+  allocations: Record<string, AllocationRecord>;
 }
 
 export interface StoreState {
@@ -81,7 +98,7 @@ export interface StoreState {
 }
 
 function emptyDoc(): StoreDoc {
-  return { version: 1, bundles: {}, receipts: {}, revocations: {}, idempotency: {}, traces: {}, sessions: {} };
+  return { version: 1, bundles: {}, receipts: {}, revocations: {}, idempotency: {}, traces: {}, sessions: {}, allocations: {} };
 }
 
 let doc: StoreDoc = emptyDoc();
@@ -115,6 +132,7 @@ export async function initStore(): Promise<StoreState> {
       idempotency: parsed.idempotency && typeof parsed.idempotency === 'object' ? parsed.idempotency : {},
       traces: parsed.traces && typeof parsed.traces === 'object' ? parsed.traces : {},
       sessions: parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
+      allocations: parsed.allocations && typeof parsed.allocations === 'object' ? parsed.allocations : {},
     };
     // Drop invalid records rather than crashing startup.
     for (const [k, b] of Object.entries(doc.bundles)) {
@@ -166,6 +184,28 @@ export async function flush(): Promise<void> {
 export async function saveBundle(bundle: MandateBundle): Promise<void> {
   doc.bundles[bundle.mandate.mandateId] = bundle;
   await commit();
+}
+
+export function getAllocation(allocationId: string): AllocationRecord | undefined {
+  return doc.allocations[allocationId];
+}
+
+export function listAllocations(parentMandateId?: string): AllocationRecord[] {
+  const all = Object.values(doc.allocations ?? {});
+  return parentMandateId ? all.filter((a) => a.parentMandateId === parentMandateId) : all;
+}
+
+export async function saveAllocation(record: AllocationRecord): Promise<void> {
+  doc.allocations = doc.allocations ?? {};
+  doc.allocations[record.allocationId] = record;
+  await commit();
+}
+
+export async function deleteAllocation(allocationId: string): Promise<void> {
+  if (doc.allocations?.[allocationId]) {
+    delete doc.allocations[allocationId];
+    await commit();
+  }
 }
 
 export function getBundle(mandateId: string): MandateBundle | undefined {
