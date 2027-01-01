@@ -1,6 +1,6 @@
 // src/server.ts
 import { createServer } from "node:http";
-import { readFile as readFile2, stat } from "node:fs/promises";
+import { readFile as readFile2, stat, mkdir as mkdir2, writeFile as writeFile2, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join, extname } from "node:path";
 import { Hono } from "hono";
@@ -2169,7 +2169,7 @@ function unsealBundle(raw) {
 var DATA_DIR = process.env.CORDON_DATA_DIR ?? path.join(process.cwd(), "data");
 var STORE_PATH = path.join(DATA_DIR, "cordon.json");
 function emptyDoc() {
-  return { version: 1, bundles: {}, receipts: {}, revocations: {}, idempotency: {}, traces: {}, sessions: {} };
+  return { version: 1, bundles: {}, receipts: {}, revocations: {}, idempotency: {}, traces: {}, sessions: {}, allocations: {} };
 }
 var doc = emptyDoc();
 var writeChain = Promise.resolve();
@@ -2196,7 +2196,8 @@ async function initStore() {
       revocations: parsed.revocations && typeof parsed.revocations === "object" ? parsed.revocations : {},
       idempotency: parsed.idempotency && typeof parsed.idempotency === "object" ? parsed.idempotency : {},
       traces: parsed.traces && typeof parsed.traces === "object" ? parsed.traces : {},
-      sessions: parsed.sessions && typeof parsed.sessions === "object" ? parsed.sessions : {}
+      sessions: parsed.sessions && typeof parsed.sessions === "object" ? parsed.sessions : {},
+      allocations: parsed.allocations && typeof parsed.allocations === "object" ? parsed.allocations : {}
     };
     for (const [k, b] of Object.entries(doc.bundles)) {
       if (!MandateBundleSchema.safeParse(b).success) delete doc.bundles[k];
@@ -2237,6 +2238,18 @@ async function flush() {
 }
 async function saveBundle(bundle) {
   doc.bundles[bundle.mandate.mandateId] = bundle;
+  await commit();
+}
+function getAllocation(allocationId) {
+  return doc.allocations[allocationId];
+}
+function listAllocations(parentMandateId) {
+  const all = Object.values(doc.allocations ?? {});
+  return parentMandateId ? all.filter((a) => a.parentMandateId === parentMandateId) : all;
+}
+async function saveAllocation(record) {
+  doc.allocations = doc.allocations ?? {};
+  doc.allocations[record.allocationId] = record;
   await commit();
 }
 function getBundle(mandateId) {
@@ -2329,6 +2342,38 @@ var app = new Hono();
 var rateWindows = /* @__PURE__ */ new Map();
 var channelLocks = /* @__PURE__ */ new Map();
 var inFlight = /* @__PURE__ */ new Map();
+var allocationLocks = /* @__PURE__ */ new Set();
+var DATA_DIR_PATH = process.env.CORDON_DATA_DIR ?? join(process.cwd(), "data");
+var ALLOC_LOCK_DIR = join(DATA_DIR_PATH, "locks");
+async function acquireAllocationFileLock(parentMandateId, timeoutMs = 15e3) {
+  await mkdir2(ALLOC_LOCK_DIR, { recursive: true });
+  const lockPath = join(ALLOC_LOCK_DIR, `alloc-${parentMandateId}.lock`);
+  const start2 = Date.now();
+  while (true) {
+    try {
+      await writeFile2(lockPath, JSON.stringify({ pid: process.pid, at: (/* @__PURE__ */ new Date()).toISOString() }), { flag: "wx" });
+      return async () => {
+        await unlink(lockPath).catch(() => {
+        });
+      };
+    } catch (e) {
+      if (e?.code !== "EEXIST") throw e;
+      try {
+        const st = await stat(lockPath);
+        if (Date.now() - st.mtimeMs > 6e4) {
+          await unlink(lockPath).catch(() => {
+          });
+          continue;
+        }
+      } catch {
+      }
+      if (Date.now() - start2 > timeoutMs) {
+        throw new Error("Timed out waiting for parent allocation lock");
+      }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  }
+}
 function withChannelLock(channel, fn) {
   const prev = channelLocks.get(channel) ?? Promise.resolve();
   let release;
@@ -2422,6 +2467,63 @@ async function readJson(c, schema) {
     return { ok: false, response: c.json({ ok: false, code: "NETWORK_ERROR", message: "Schema validation failed", issues: parsed.error.issues.slice(0, 5) }, 400) };
   }
   return { ok: true, data: parsed.data };
+}
+async function recoverPendingAllocation(record, requestId) {
+  const fresh = getAllocation(record.allocationId);
+  if (!fresh || fresh.status !== "pending") return { ok: true };
+  if (getBundle(fresh.childMandateId)) {
+    fresh.status = "completed";
+    fresh.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    await saveAllocation(fresh);
+    return { ok: true };
+  }
+  const parent = getBundle(fresh.parentMandateId);
+  if (!parent) {
+    fresh.status = "failed";
+    fresh.error = "Parent mandate missing during recovery";
+    fresh.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    await saveAllocation(fresh);
+    return { ok: false, status: 409, code: "NETWORK_ERROR", message: "Pending allocation references missing parent; cannot recover safely" };
+  }
+  let recon;
+  try {
+    recon = await reconcileMandate(parent.mandate, ledger);
+  } catch (e) {
+    return { ok: false, status: 503, code: "NETWORK_ERROR", message: `Cannot recover pending allocation: ${e instanceof Error ? e.message : String(e)}` };
+  }
+  const bySeq = new Map(recon.entries.map((e) => [String(e.seq), e]));
+  const fenced = fresh.fencedSeqs.every((seq) => {
+    const entry = bySeq.get(String(seq));
+    return entry && (entry.state === "FENCED" || entry.state === "SETTLED");
+  });
+  const stillPending = fresh.fencedSeqs.every((seq) => bySeq.get(String(seq))?.state === "PENDING");
+  if (fenced) {
+    if (!fresh.childBundle) {
+      fresh.status = "failed";
+      fresh.error = "Fence confirmed on-chain but child bundle missing from allocation record";
+      fresh.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      await saveAllocation(fresh);
+      return { ok: false, status: 409, code: "NETWORK_ERROR", message: "Allocation fence confirmed on-chain but child bundle is missing; manual recovery required" };
+    }
+    await saveBundle(fresh.childBundle);
+    fresh.status = "completed";
+    fresh.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    await saveAllocation(fresh);
+    return { ok: true };
+  }
+  if (stillPending && !fresh.txHash) {
+    fresh.status = "failed";
+    fresh.error = "Allocation interrupted before on-chain fence confirmation";
+    fresh.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    await saveAllocation(fresh);
+    return { ok: true };
+  }
+  return {
+    ok: false,
+    status: 409,
+    code: "NETWORK_ERROR",
+    message: `Allocation ${fresh.allocationId} is ambiguous (txHash=${fresh.txHash ?? "none"}). Refusing to double-allocate; verify parent reconciliation before retrying.`
+  };
 }
 function fail(c, status, code, message, requestId, extra = {}) {
   return c.json({ ok: false, code, message, requestId, ...extra }, status);
@@ -2661,38 +2763,89 @@ app.post("/api/mandates", async (c) => {
   );
   bundle.sessionId = sessionId;
   if (parentBundle) {
-    const byId = new Map(listBundles().map((b) => [b.mandate.mandateId, b.mandate]));
-    const chain = ancestorChain(bundle.mandate, byId);
-    if (!chain.ok) return fail(c, 400, chain.code ?? "DELEGATION_WIDENING", chain.message ?? "Invalid parent chain", requestId);
-    const del = await validateDelegation(bundle.mandate, chain.ancestors, listBundles(), ledger);
-    if (!del.ok) return fail(c, 400, del.code ?? "DELEGATION_WIDENING", del.message ?? "Delegation constraint violated", requestId);
-    const allocation = await withChannelLock(parentBundle.mandate.channel, async () => {
-      const parentRecon = await reconcileMandate(parentBundle.mandate, ledger);
-      const pending = parentRecon.entries.filter((e) => e.state === "PENDING").sort((a, b) => Number(BigInt(a.seq) - BigInt(b.seq)));
-      const needed = bundle.mandate.windowSize;
-      if (pending.length < needed) {
-        return { ok: false, status: 400, code: "BUDGET_EXCEEDED", message: `Parent has only ${pending.length} pending slot(s) available for allocation; requested ${needed}` };
+    if (allocationLocks.has(parentBundle.mandate.mandateId)) {
+      return fail(c, 409, "NETWORK_ERROR", "Another allocation is in progress for this parent mandate; retry after it completes", requestId);
+    }
+    let releaseFileLock;
+    try {
+      releaseFileLock = await acquireAllocationFileLock(parentBundle.mandate.mandateId);
+    } catch (e) {
+      return fail(c, 409, "NETWORK_ERROR", e instanceof Error ? e.message : "Allocation lock unavailable", requestId);
+    }
+    allocationLocks.add(parentBundle.mandate.mandateId);
+    try {
+      const pendingAlloc = listAllocations(parentBundle.mandate.mandateId).find((a) => a.status === "pending");
+      if (pendingAlloc) {
+        const recovered = await recoverPendingAllocation(pendingAlloc, requestId);
+        if (!recovered.ok) return fail(c, recovered.status, recovered.code, recovered.message, requestId);
       }
-      const toFence = pending.slice(0, needed);
-      const firstPendingIdx = parentBundle.mandate.commitments.findIndex((c2) => c2.seq === pending[0].seq);
-      const expected = parentBundle.mandate.commitments.slice(firstPendingIdx, firstPendingIdx + needed);
-      const contiguous = expected.length === needed && toFence.every((e, i) => e.seq === expected[i].seq);
-      if (!contiguous) {
-        return { ok: false, status: 400, code: "DELEGATION_WIDENING", message: "Child allocation must cover a contiguous prefix of the parent's next pending slots" };
-      }
-      for (let i = 0; i < needed; i++) {
-        if (bundle.mandate.commitments[i].amountStroops !== expected[i].amountStroops) {
-          return { ok: false, status: 400, code: "DELEGATION_WIDENING", message: `Child slot ${i + 1} amount must exactly match parent slot amount ${expected[i].amountStroops} (got ${bundle.mandate.commitments[i].amountStroops})` };
+      const byId = new Map(listBundles().map((b) => [b.mandate.mandateId, b.mandate]));
+      const chain = ancestorChain(bundle.mandate, byId);
+      if (!chain.ok) return fail(c, 400, chain.code ?? "DELEGATION_WIDENING", chain.message ?? "Invalid parent chain", requestId);
+      const del = await validateDelegation(bundle.mandate, chain.ancestors, listBundles(), ledger);
+      if (!del.ok) return fail(c, 400, del.code ?? "DELEGATION_WIDENING", del.message ?? "Delegation constraint violated", requestId);
+      const allocation = await withChannelLock(parentBundle.mandate.channel, async () => {
+        const parentRecon = await reconcileMandate(parentBundle.mandate, ledger);
+        const pending = parentRecon.entries.filter((e) => e.state === "PENDING").sort((a, b) => Number(BigInt(a.seq) - BigInt(b.seq)));
+        const needed = bundle.mandate.windowSize;
+        if (pending.length < needed) {
+          return { ok: false, status: 400, code: "BUDGET_EXCEEDED", message: `Parent has only ${pending.length} pending slot(s) available for allocation; requested ${needed}` };
         }
-        if (bundle.mandate.commitments[i].destination !== expected[i].destination) {
-          return { ok: false, status: 400, code: "DELEGATION_WIDENING", message: `Child slot ${i + 1} destination must match parent slot destination it replaces` };
+        const toFence = pending.slice(0, needed);
+        const firstPendingIdx = parentBundle.mandate.commitments.findIndex((c2) => c2.seq === pending[0].seq);
+        const expected = parentBundle.mandate.commitments.slice(firstPendingIdx, firstPendingIdx + needed);
+        const contiguous = expected.length === needed && toFence.every((e, i) => e.seq === expected[i].seq);
+        if (!contiguous) {
+          return { ok: false, status: 400, code: "DELEGATION_WIDENING", message: "Child allocation must cover a contiguous prefix of the parent's next pending slots" };
         }
-      }
-      const bumpTo = toFence[toFence.length - 1].seq;
-      const rev = await revokeMandate(parentBundle.mandate.channel, parentBundle.channelSecret, bumpTo, ledger);
-      return { ok: true, rev, bumpTo, fencedSlots: toFence.map((e) => e.slot) };
-    });
-    if (!allocation.ok) return fail(c, allocation.status, allocation.code, allocation.message, requestId);
+        for (let i = 0; i < needed; i++) {
+          if (bundle.mandate.commitments[i].amountStroops !== expected[i].amountStroops) {
+            return { ok: false, status: 400, code: "DELEGATION_WIDENING", message: `Child slot ${i + 1} amount must exactly match parent slot amount ${expected[i].amountStroops} (got ${bundle.mandate.commitments[i].amountStroops})` };
+          }
+          if (bundle.mandate.commitments[i].destination !== expected[i].destination) {
+            return { ok: false, status: 400, code: "DELEGATION_WIDENING", message: `Child slot ${i + 1} destination must match parent slot destination it replaces` };
+          }
+        }
+        const bumpTo = toFence[toFence.length - 1].seq;
+        const allocRecord = {
+          allocationId: randomUUID(),
+          parentMandateId: parentBundle.mandate.mandateId,
+          childMandateId: bundle.mandate.mandateId,
+          sessionId,
+          bumpTo,
+          fencedSeqs: toFence.map((e) => String(e.seq)),
+          status: "pending",
+          createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+          updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+          childBundle: bundle
+        };
+        await saveAllocation(allocRecord);
+        try {
+          const rev = await revokeMandate(parentBundle.mandate.channel, parentBundle.channelSecret, bumpTo, ledger);
+          allocRecord.txHash = rev.hash;
+          allocRecord.ledger = rev.ledger;
+          allocRecord.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+          await saveAllocation(allocRecord);
+          return { ok: true, allocRecord };
+        } catch (e) {
+          allocRecord.status = "failed";
+          allocRecord.error = e instanceof Error ? e.message : String(e);
+          allocRecord.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+          await saveAllocation(allocRecord);
+          throw e;
+        }
+      });
+      if (!allocation.ok) return fail(c, allocation.status, allocation.code, allocation.message, requestId);
+      await saveBundle(bundle);
+      allocation.allocRecord.status = "completed";
+      allocation.allocRecord.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+      await saveAllocation(allocation.allocRecord);
+      await touchSession(sessionId, bundle.mandate.mandateId);
+      return c.json({ ok: true, ...publicBundleView(bundle), channelPublic: bundle.mandate.channel, payerPublic: bundle.mandate.payer, funding, requestId, allocation: { parentMandateId: parentBundle.mandate.mandateId, fencedSeqs: allocation.allocRecord.fencedSeqs, bumpTxHash: allocation.allocRecord.txHash } });
+    } finally {
+      allocationLocks.delete(parentBundle.mandate.mandateId);
+      if (releaseFileLock) await releaseFileLock();
+    }
   }
   await saveBundle(bundle);
   await touchSession(sessionId, bundle.mandate.mandateId);
