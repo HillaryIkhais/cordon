@@ -54,29 +54,39 @@ async function gotoApp(page: Page) {
   return { consoleErrors, pageErrors };
 }
 
+const PAGE_PATHS: Record<string, string> = {
+  overview: '/',
+  mandates: '/limits',
+  agent: '/buy',
+  lab: '/test',
+  receipts: '/receipts',
+};
+
 async function goToView(page: Page, view: 'overview' | 'mandates' | 'agent' | 'lab' | 'receipts') {
-  await page.locator(`#tab-${view}`).click();
+  const path = PAGE_PATHS[view];
+  await page.goto(path, { waitUntil: 'domcontentloaded' });
   await expect(page.locator(`#view-${view}`)).toBeVisible();
-  await expect(page.locator(`#tab-${view}`)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator(`#tab-${view}`)).toHaveAttribute('aria-current', 'page');
+  expect(page.url()).toContain(path);
 }
 
-test('multi-view navigation isolates views and supports deep links', async ({ page }) => {
+test('multi-page navigation isolates views and supports deep links', async ({ page }) => {
   const { pageErrors } = await gotoApp(page);
   await expect(page.locator('#view-overview')).toBeVisible();
-  await expect(page.locator('#hero-headline')).toContainText(/KEEP YOUR MONEY/i);
+  await expect(page.locator('#hero-headline')).toContainText(/APPROVE THE\s+PURCHASES/i);
 
   for (const view of ['mandates', 'agent', 'lab', 'receipts'] as const) {
     await goToView(page, view);
     const visibleViews = await page.locator('section.view:visible').count();
-    expect(visibleViews, `only one view should be visible after opening ${view}`).toBe(1);
-    expect(page.url()).toContain(`#${view}`);
+    expect(visibleViews, `only one page should be visible after opening ${view}`).toBe(1);
+    expect(page.url()).toContain(PAGE_PATHS[view]);
   }
 
   await goToView(page, 'overview');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(page.locator('#view-overview')).toBeVisible();
 
-  await page.goto('/#lab', { waitUntil: 'domcontentloaded' });
+  await page.goto('/test', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#view-lab')).toBeVisible();
   await expect(page.locator('#runAttacksBtn')).toBeVisible();
   expect(pageErrors, `page errors: ${pageErrors.join('\n')}`).toEqual([]);
@@ -101,9 +111,9 @@ test('home page loads and exposes core Cordon concepts', async ({ page }) => {
   await expect(page.locator('body')).toContainText(/Cordon/i);
 
   // The UI should surface the key product concepts (redesign-safe text assertions).
-  await expect(page.locator('body')).toContainText(/mandate/i);
-  await expect(page.locator('body')).toContainText(/revoke|revocation/i);
-  await expect(page.locator('body')).toContainText(/verify|receipt/i);
+  await expect(page.locator('body')).toContainText(/batch/i);
+  await expect(page.locator('body')).toContainText(/purchase/i);
+  await expect(page.locator('body')).toContainText(/cancel|unused/i);
 
   // No uncaught runtime errors on initial load.
   expect(pageErrors, `page errors: ${pageErrors.join('\n')}`).toEqual([]);

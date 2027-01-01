@@ -1,93 +1,59 @@
 /**
- * Cordon multi-view router.
+ * Cordon page navigation (real routes, one document per page).
  *
- * Each view is a distinct panel in the app shell (not one long scroll page).
- * Routing uses URL hashes so views are deep-linkable and browser Back works.
- * All existing DOM IDs stay mounted so app.js / motion.js state is preserved
- * across view switches (an in-flight agent run keeps running in the background).
+ * Each page is a separate HTML document with its own URL:
+ *   /        Overview
+ *   /limits  Approve a finite batch of purchases
+ *   /buy     Let the agent buy from the batch
+ *   /test    Try to break the batch (security lab)
+ *   /receipts Check what was bought and what got cancelled
+ *
+ * Native anchor navigation handles view switching. This module only marks the
+ * current page's tab as active and keeps the nav caption in sync.
  */
-const VIEWS = ['overview', 'mandates', 'agent', 'lab', 'receipts'];
 
-const TITLES = {
-  overview: 'Cordon — Spend authority without handing over a key',
-  mandates: 'Mandates & sequence windows — Cordon',
-  agent: 'Agent execution — Cordon',
-  lab: 'Security lab — Cordon',
-  receipts: 'Receipts & delivery — Cordon',
+const PAGES = {
+  '/': 'overview',
+  '/limits': 'mandates',
+  '/buy': 'agent',
+  '/test': 'lab',
+  '/receipts': 'receipts',
 };
 
-function currentView() {
-  const hash = window.location.hash.replace(/^#/, '').trim();
-  return VIEWS.includes(hash) ? hash : 'overview';
+const TITLES = {
+  overview: 'Cordon — Approve the purchases. Cancel everything unused.',
+  mandates: 'Approve batch — Cordon',
+  agent: 'Let it buy — Cordon',
+  lab: 'Test limits — Cordon',
+  receipts: 'Check receipt — Cordon',
+};
+
+function currentPage() {
+  const path = window.location.pathname.replace(/\/$/, '') || '/';
+  return PAGES[path] || 'overview';
 }
 
-function activate(view, { focus = false, pushHash = true } = {}) {
-  const target = VIEWS.includes(view) ? view : 'overview';
+function activate(page) {
+  const target = PAGES[window.location.pathname.replace(/\/$/, '') || '/'] || 'overview';
 
-  for (const name of VIEWS) {
-    const section = document.getElementById(`view-${name}`);
+  // Mark the current page's tab active; all others inactive.
+  for (const [path, name] of Object.entries(PAGES)) {
     const tab = document.getElementById(`tab-${name}`);
     const active = name === target;
-    if (section) {
-      section.hidden = !active;
-      section.classList.toggle('is-active', active);
-      if (active) {
-        // Reveal animations for views that were hidden when the observer ran.
-        section.querySelectorAll('.reveal').forEach((el) => el.classList.add('in'));
-      }
-    }
     if (tab) {
       tab.classList.toggle('is-active', active);
-      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      tab.setAttribute('aria-current', active ? 'page' : 'false');
       tab.tabIndex = active ? 0 : -1;
     }
   }
 
   document.title = TITLES[target];
-  if (pushHash && window.location.hash !== `#${target}`) {
-    history.pushState(null, '', `#${target}`);
-  }
-  const main = document.getElementById('main');
-  if (focus && main) {
-    main.focus({ preventScroll: true });
-  }
-  window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
 }
 
 function bindNav() {
-  const tabs = Array.from(document.querySelectorAll('.nav-tab[data-view]'));
-  tabs.forEach((tab) => {
-    tab.addEventListener('click', () => activate(tab.dataset.view));
-  });
-
-  // WAI-ARIA tablist keyboard behavior.
-  const tablist = document.querySelector('.nav-tabs');
-  if (tablist) {
-    tablist.addEventListener('keydown', (ev) => {
-      const idx = tabs.indexOf(document.activeElement);
-      if (idx < 0) return;
-      let next = null;
-      if (ev.key === 'ArrowRight') next = (idx + 1) % tabs.length;
-      else if (ev.key === 'ArrowLeft') next = (idx - 1 + tabs.length) % tabs.length;
-      else if (ev.key === 'Home') next = 0;
-      else if (ev.key === 'End') next = tabs.length - 1;
-      if (next !== null) {
-        ev.preventDefault();
-        tabs[next].focus();
-        activate(tabs[next].dataset.view);
-      }
-    });
-  }
-
-  // Overview jump buttons switch views via data-go.
-  document.querySelectorAll('[data-go]').forEach((btn) => {
-    btn.addEventListener('click', () => activate(btn.dataset.go, { focus: true }));
-  });
-
-  window.addEventListener('popstate', () => activate(currentView(), { pushHash: false }));
-  window.addEventListener('hashchange', () => activate(currentView(), { pushHash: false }));
-
-  activate(currentView(), { pushHash: false });
+  // [data-go] buttons are now native <a href> links; no JS interception needed.
+  // The browser handles navigation; this module only reflects the active state.
+  activate(currentPage());
 }
 
 bindNav();

@@ -168,7 +168,7 @@ textarea:focus-visible, [tabindex]:focus-visible {
 }
 .eyebrow-line { width: 28px; height: 2px; background: var(--flare); }
 .hero-title {
-  margin: 0 0 26px; font-family: var(--display); font-size: clamp(2.9rem, 5.9vw, 6.1rem);
+  margin: 0 0 26px; font-family: var(--display); font-size: clamp(2.4rem, 4vw, 4.35rem);
   line-height: .93; letter-spacing: -.055em; text-transform: uppercase; color: var(--paper);
 }
 .kinetic-line { display: block; overflow: hidden; padding-bottom: .06em; }
@@ -176,6 +176,7 @@ textarea:focus-visible, [tabindex]:focus-visible {
 .kinetic-line:nth-child(1) > span { animation-delay: .06s; }
 .kinetic-line:nth-child(2) > span { animation-delay: .18s; }
 .kinetic-line:nth-child(3) > span { animation-delay: .3s; }
+.kinetic-line:nth-child(4) > span { animation-delay: .42s; }
 @keyframes kinetic-rise { from { transform: translateY(108%); } to { transform: translateY(0); } }
 .hero-title-line-accent {
   display: inline-block; background: var(--flare); color: var(--ink);
@@ -241,7 +242,7 @@ textarea:focus-visible, [tabindex]:focus-visible {
 }
 .nav-tabs { display: flex; flex-wrap: wrap; flex: 1; min-width: 0; }
 .nav-tab {
-  display: inline-flex; align-items: center; gap: 10px;
+  display: inline-flex; align-items: center; gap: 10px; text-decoration: none;
   padding: 14px 18px; background: transparent; color: var(--paper-2);
   border: 0; border-right: 1px solid var(--paper-3);
   font-family: var(--display); font-size: 13px; letter-spacing: .03em; text-transform: uppercase;
@@ -414,7 +415,7 @@ textarea:focus-visible, [tabindex]:focus-visible {
 
 /* BUTTONS — tactile ink press */
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px; text-decoration: none;
   padding: 11px 16px; border: var(--border); border-radius: 0;
   background: var(--ink); color: var(--paper); box-shadow: var(--shadow-btn);
   font-family: var(--display); font-size: 12px; letter-spacing: .03em; text-transform: uppercase;

@@ -6,6 +6,15 @@
 
 const $ = (id) => document.getElementById(id);
 
+// Which page of the site we are on (real routes, one document per page).
+function pageKey() {
+  const path = window.location.pathname.replace(/\/$/, '') || '/';
+  const map = { '/': 'overview', '/limits': 'mandates', '/buy': 'agent', '/test': 'lab', '/receipts': 'receipts' };
+  return map[path] || 'overview';
+}
+
+const PAGE = pageKey();
+
 const state = {
   meta: null,
   health: null,
@@ -239,14 +248,15 @@ function setBusy(key, value) {
 }
 
 function syncActionState() {
-  const hasActive = Boolean(state.active && state.active.mandate);
-  $('revokeBtn').disabled = state.busy.revoke || !hasActive;
-  $('runAgentBtn').disabled = state.busy.agent || !hasActive;
-  $('proposeAgentBtn').disabled = state.busy.agent || !hasActive;
-  $('runManualBtn').disabled = state.busy.manual || !hasActive;
-  $('runAttacksBtn').disabled = state.busy.attacks || !hasActive;
-  $('verifyBtn').disabled = state.busy.verify || !state.activeReceipt || !hasActive;
-  $('refreshMandateBtn').disabled = !state.selectedMandateId;
+  const hasActive = Boolean(state.active && state.active);
+  const setDisabled = (id, value) => { const el = $(id); if (el) el.disabled = value; };
+  setDisabled('revokeBtn', state.busy.revoke || !hasActive);
+  setDisabled('runAgentBtn', state.busy.agent || !hasActive);
+  setDisabled('proposeAgentBtn', state.busy.agent || !hasActive);
+  setDisabled('runManualBtn', state.busy.manual || !hasActive);
+  setDisabled('runAttacksBtn', state.busy.attacks || !hasActive);
+  setDisabled('verifyBtn', state.busy.verify || !state.activeReceipt || !hasActive);
+  setDisabled('refreshMandateBtn', !state.selectedMandateId);
 }
 
 function copyText(text, btn) {
@@ -316,15 +326,16 @@ function renderMeta() {
     badge.querySelector('.testnet-badge-text').textContent = 'STELLAR TESTNET · NO MONETARY VALUE';
   }
 
-  // hero aside
-  $('metaMode').textContent = meta?.mode || health?.mode || '—';
-  $('metaHorizon').textContent = meta?.horizon || health?.horizon || '—';
-  $('metaModel').textContent = meta?.agentProvider ? `${meta.agentProvider.kind}/${meta.agentProvider.model}` : (health?.agentModel || '—');
-  $('metaPolicy').textContent = Array.isArray(meta?.policyOrder) ? `${meta.policyOrder.length} ordered guards` : '—';
+  // hero aside (only present on the overview page)
+  const setText = (id, val) => { const el = $(id); if (el) el.textContent = val; };
+  setText('metaMode', meta?.mode || health?.mode || '—');
+  setText('metaHorizon', meta?.horizon || health?.horizon || '—');
+  setText('metaModel', meta?.agentProvider ? `${meta.agentProvider.kind}/${meta.agentProvider.model}` : (health?.agentModel || '—'));
+  setText('metaPolicy', Array.isArray(meta?.policyOrder) ? `${meta.policyOrder.length} ordered guards` : '—');
   const noteParts = [];
   if (meta?.honestNote) noteParts.push(meta.honestNote);
   if (health?.persistenceWarning) noteParts.push(`Persistence: ${health.persistenceWarning}`);
-  $('metaNote').textContent = noteParts.join(' ') || '—';
+  setText('metaNote', noteParts.join(' ') || '—');
 
   // Default the payee to the disclosed live provider so the default UI path can
   // settle the provider's offer. Leaving it blank still falls back to the payer
@@ -339,9 +350,8 @@ function renderMeta() {
   renderAgentModeChip();
 
   // footer
-  $('footerNetwork').textContent = (meta?.mode || 'stellar-testnet').replace('-', ' ');
-  const bid = meta?.mandateId ? '' : '';
-  $('footerBuild').textContent = meta ? `mode:${meta.mode}` : '—';
+  setText('footerNetwork', (meta?.mode || 'stellar-testnet').replace('-', ' '));
+  setText('footerBuild', meta ? `mode:${meta.mode}` : '—');
 }
 
 function setPill(id, ok, label) {
@@ -384,7 +394,7 @@ function renderMandateSelect() {
 function renderMandateDetails() {
   const container = $('mandateDetails');
   const active = state.active;
-  if (!active || !active.mandate) {
+  if (!active || !active.mandateId) {
     container.innerHTML = `
       <div class="empty-state">
         <p class="empty-title">No mandate selected</p>
@@ -392,7 +402,7 @@ function renderMandateDetails() {
       </div>`;
     return;
   }
-  const m = active.mandate;
+  const m = active;
   const recon = active.reconciliation || null;
   const rows = [
     ['Mandate ID', hashCell(m.mandateId, 'Copy mandate ID')],
@@ -423,6 +433,29 @@ function renderMandateDetails() {
         </div>`).join('')}
     </div>`;
   bindCopyButtons(container);
+
+  // Show delegate block only for parent mandates (no parentMandateId) with unspent slots.
+  const delegateBlock = $('delegateBlock');
+  const delegateParentId = $('delegateParentId');
+  if (delegateBlock && delegateParentId) {
+    const m = active;
+    const recon = active.reconciliation || null;
+    const isParent = !m.parentMandateId;
+    const pending = recon?.totals?.PENDING;
+    const available = typeof pending === 'number' ? pending : (Array.isArray(m.commitments) ? m.commitments.length : 0);
+    if (isParent && available > 0) {
+      delegateBlock.style.display = 'block';
+      delegateParentId.value = m.mandateId;
+      // Default child amount to the parent's per-payment amount
+      const perPayment = m.amountsStroops?.[0] || m.maxPerPaymentStroops;
+      if (perPayment) {
+        const amtInput = $('delegateAmount');
+        if (amtInput && !amtInput.value) amtInput.value = (Number(perPayment) / 10_000_000).toFixed(3);
+      }
+    } else {
+      delegateBlock.style.display = 'none';
+    }
+  }
 }
 
 /* ---------- RENDER: SEQUENCE WINDOW ---------- */
@@ -430,7 +463,7 @@ function renderMandateDetails() {
 function renderSequenceWindow() {
   const container = $('sequenceDiagram');
   const active = state.active;
-  if (!active || !active.mandate) {
+  if (!active || !active.mandateId) {
     container.innerHTML = `
       <div class="empty-state empty-state-compact">
         <p class="empty-title">Sequence window will render here</p>
@@ -439,7 +472,7 @@ function renderSequenceWindow() {
     return;
   }
 
-  const m = active.mandate;
+  const m = active;
   const recon = active.reconciliation || null;
   const entriesBySlot = new Map();
   if (recon && Array.isArray(recon.entries)) {
@@ -828,12 +861,12 @@ function renderReceipt() {
     ['Ledger', `<span class="mono">${esc(String(r.ledger))}</span>`],
     ['Slot / seq', `<span class="mono">${esc(String(r.slot))} / ${esc(String(r.seq))}</span>`],
     ['Amount', `${esc(fmtStroops(r.amountStroops))} <span class="mono subtle-note">(${esc(String(r.amountStroops))} stroops)</span>`],
-    ['Asset', `${esc(r.asset || (state.active?.mandate?.asset) || 'XLM')}`],
+    ['Asset', `${esc(r.asset || (state.active?.asset) || 'XLM')}`],
     ['Destination', hashCell(r.destination, 'Copy destination')],
     ['Channel', hashCell(r.channel, 'Copy channel')],
     ['Commitment', hashCell(r.commitmentHash, 'Copy commitment hash')],
     ['MemoHash bind', `<span class="mono">tx memo = commitment hash</span> <span class="subtle-note">(checked on Horizon)</span>`],
-    ['Owner signer', hashCell(r.channel ? (state.active?.mandate?.ownerPublicKey || '—') : '—', 'Copy owner public key')],
+    ['Owner signer', hashCell(r.channel ? (state.active?.ownerPublicKey || '—') : '—', 'Copy owner public key')],
     ['Auditor signer', `<span class="auditor-note">Cordon service auditor attestation (service-side attestation, not the owner signature or a neutral external authority)</span>${hashCell(r.auditorPublicKey || '—', 'Copy auditor public key')}`],
     ['Settled at', esc(fmtTime(r.createdAt))],
   ];
@@ -1006,10 +1039,10 @@ function renderManualSlotSelect() {
   const active = state.active;
   const keep = sel.value;
   const options = ['<option value="">Auto (next available)</option>'];
-  if (active?.mandate?.commitments) {
+  if (active?.commitments) {
     const reconBySlot = new Map();
     for (const e of (active.reconciliation?.entries || [])) reconBySlot.set(e.slot, e);
-    for (const c of active.mandate.commitments) {
+    for (const c of active.commitments) {
       const e = reconBySlot.get(c.slot);
       const st = e?.state || 'PENDING';
       const label = `Slot ${c.slot} (seq ${c.seq}) — ${st === 'PENDING' ? 'available' : st.toLowerCase()}`;
@@ -1070,14 +1103,14 @@ async function loadMandateDetail(id) {
   if (receipts.length > 0) {
     // keep the one matching current activeReceipt if same mandate, else pick latest
     const current = state.activeReceipt;
-    if (!current || current.mandateId !== d.mandate.mandateId) {
+    if (!current || current.mandateId !== d.mandateId) {
       state.activeReceipt = receipts[receipts.length - 1];
       state.activeVerification = null; // needs re-verify for this receipt
       state.activeDelivery = null;
     }
   } else {
     // mandate has no receipts
-    if (state.activeReceipt && state.activeReceipt.mandateId === d.mandate.mandateId) {
+    if (state.activeReceipt && state.activeReceipt.mandateId === d.mandateId) {
       // keep
     } else {
       state.activeReceipt = null;
@@ -1153,15 +1186,71 @@ async function handleIssue(e) {
   }
 }
 
+async function handleDelegate(e) {
+  e.preventDefault();
+  if (state.busy.issue) return;
+
+  const parentId = $('delegateParentId').value.trim();
+  const agent = $('delegateAgent').value.trim();
+  const amountXlm = $('delegateAmount').value.trim();
+  const slots = parseInt($('delegateSlots').value, 10);
+  const expiresMin = parseInt($('delegateExpires').value, 10);
+
+  if (!parentId) { setFeedback('delegateFeedback', 'No parent mandate selected.', 'error'); return; }
+  if (!agent) { setFeedback('delegateFeedback', 'Agent name is required.', 'error'); return; }
+  const amountNum = Number(amountXlm);
+  if (!Number.isFinite(amountNum) || amountNum <= 0) { setFeedback('delegateFeedback', 'Amount must be positive XLM.', 'error'); return; }
+  if (!Number.isInteger(slots) || slots < 1 || slots > 4) { setFeedback('delegateFeedback', 'Slots must be between 1 and 4.', 'error'); return; }
+  if (!Number.isInteger(expiresMin) || expiresMin < 2) { setFeedback('delegateFeedback', 'Expiry must be at least 2 minutes.', 'error'); return; }
+
+  const stroops = Math.round(amountNum * 10_000_000);
+  const amountsStroops = Array.from({ length: slots }, () => String(stroops));
+  const expiresAt = new Date(Date.now() + expiresMin * 60 * 1000).toISOString();
+
+  setBusy('issue', true);
+  setFeedback('delegateFeedback', `Delegating purchase authority to ${agent}…`, 'warn');
+  try {
+    const body = {
+      label: `delegate-${agent}`,
+      amountsStroops,
+      expiresAt,
+      parentMandateId: parentId,
+      createFunding: true,
+    };
+    const created = await api('/api/mandates', { method: 'POST', body: JSON.stringify(body) });
+    const id = created.mandateId;
+    setFeedback('delegateFeedback', `Delegated to ${agent}: ${id.slice(0, 12)}…`, 'ok');
+    toast(`Delegated to ${agent}`, 'ok');
+
+    state.lastExecutionResult = null;
+    state.activeTrace = null;
+    state.attackReport = null;
+    state.activeDelivery = null;
+    state.activeVerification = null;
+    state.activeReceipt = null;
+
+    await loadMandates();
+    state.selectedMandateId = id;
+    await loadMandateDetail(id);
+    renderAll();
+  } catch (e) {
+    const msg = e.data?.message || e.message || String(e);
+    setFeedback('delegateFeedback', `Delegate failed: ${msg}`, 'error');
+    toast('Delegation failed', 'error');
+  } finally {
+    setBusy('issue', false);
+  }
+}
+
 async function handleRevoke() {
   const active = state.active;
-  if (!active?.mandate) { setFeedback('revokeFeedback', 'No active mandate.', 'error'); return; }
+  if (!active) { setFeedback('revokeFeedback', 'No active mandate.', 'error'); return; }
   if (state.busy.revoke) return;
 
   setBusy('revoke', true);
   setFeedback('revokeFeedback', 'Submitting BumpSequence revocation on Stellar…', 'warn');
   try {
-    const res = await api(`/api/mandates/${encodeURIComponent(active.mandate.mandateId)}/revoke`, {
+    const res = await api(`/api/mandates/${encodeURIComponent(active.mandateId)}/revoke`, {
       method: 'POST',
       body: JSON.stringify({ cascade: true }),
     });
@@ -1194,7 +1283,7 @@ function animateFencedSlots() {
 
 async function handleRunAgent(execute) {
   const active = state.active;
-  if (!active?.mandate) { setFeedback('agentFeedback', 'No active mandate selected.', 'error'); return; }
+  if (!active) { setFeedback('agentFeedback', 'No active mandate selected.', 'error'); return; }
   if (state.busy.agent) return;
   const goal = $('agentGoal').value.trim();
   if (goal.length < 3) { setFeedback('agentFeedback', 'Enter a goal for the agent (at least 3 characters).', 'error'); return; }
@@ -1208,7 +1297,7 @@ async function handleRunAgent(execute) {
   try {
     const res = await api('/api/agent/run', {
       method: 'POST',
-      body: JSON.stringify({ mandateId: active.mandate.mandateId, goal, execute: Boolean(execute) }),
+      body: JSON.stringify({ mandateId: active.mandateId, goal, execute: Boolean(execute) }),
     });
     // res contains trace, and if executed also receipt/verification/delivery/txHash
     state.activeTrace = res.trace || null;
@@ -1233,7 +1322,7 @@ async function handleRunAgent(execute) {
 
     // Refresh mandate state after any execution attempt that might have settled
     if (execute && res.txHash) {
-      await loadMandateDetail(active.mandate.mandateId);
+      await loadMandateDetail(active.mandateId);
     }
     renderAll();
   } catch (e) {
@@ -1255,7 +1344,7 @@ async function handleRunAgent(execute) {
 
 async function handleManualExecute() {
   const active = state.active;
-  if (!active?.mandate) { setFeedback('agentFeedback', 'No active mandate selected.', 'error'); return; }
+  if (!active) { setFeedback('agentFeedback', 'No active mandate selected.', 'error'); return; }
   if (state.busy.manual) return;
 
   const sel = $('manualSlot').value;
@@ -1265,7 +1354,7 @@ async function handleManualExecute() {
     const entries = active.reconciliation?.entries || [];
     const pending = entries.find((e) => e.state === 'PENDING');
     if (pending) slot = pending.slot;
-    else if (active.mandate.commitments?.length) slot = active.mandate.commitments[0].slot;
+    else if (active.commitments?.length) slot = active.commitments[0].slot;
   }
   if (!slot) { setFeedback('agentFeedback', 'No slot available to execute.', 'error'); return; }
 
@@ -1275,7 +1364,7 @@ async function handleManualExecute() {
   state.lastExecutionResult = null;
   state.activeDelivery = null;
   try {
-    const res = await api(`/api/mandates/${encodeURIComponent(active.mandate.mandateId)}/execute`, {
+    const res = await api(`/api/mandates/${encodeURIComponent(active.mandateId)}/execute`, {
       method: 'POST',
       body: JSON.stringify({ slot }),
     });
@@ -1287,7 +1376,7 @@ async function handleManualExecute() {
     if (res.ok) {
       setFeedback('agentFeedback', `Manual execution settled. Tx ${shortHash(res.txHash, 10, 8)} on ledger ${res.ledger}.`, 'ok');
       toast('Slot executed', 'ok');
-      await loadMandateDetail(active.mandate.mandateId);
+      await loadMandateDetail(active.mandateId);
     } else {
       setFeedback('agentFeedback', `Manual execution failed: ${res.message || res.code || 'unknown error'}`, 'error');
     }
@@ -1306,13 +1395,13 @@ async function handleManualExecute() {
 
 async function handleRunAttacks() {
   const active = state.active;
-  if (!active?.mandate) { setFeedback('labFeedback', 'No active mandate selected.', 'error'); return; }
+  if (!active) { setFeedback('labFeedback', 'No active mandate selected.', 'error'); return; }
   if (state.busy.attacks) return;
 
   setBusy('attacks', true);
   setFeedback('labFeedback', 'Running adversarial attack suite against the active mandate…', 'warn');
   try {
-    const res = await api(`/api/mandates/${encodeURIComponent(active.mandate.mandateId)}/attack`, {
+    const res = await api(`/api/mandates/${encodeURIComponent(active.mandateId)}/attack`, {
       method: 'POST',
       body: JSON.stringify({}),
     });
@@ -1335,7 +1424,7 @@ async function handleRunAttacks() {
 async function handleVerify() {
   const active = state.active;
   const receipt = state.activeReceipt;
-  if (!active?.mandate) { setFeedback('verifyFeedback', 'No active mandate selected.', 'error'); return; }
+  if (!active) { setFeedback('verifyFeedback', 'No active mandate selected.', 'error'); return; }
   if (!receipt) { setFeedback('verifyFeedback', 'No receipt to verify.', 'error'); return; }
   if (state.busy.verify) return;
 
@@ -1344,7 +1433,7 @@ async function handleVerify() {
   try {
     const res = await api('/api/verify', {
       method: 'POST',
-      body: JSON.stringify({ receipt, mandateId: active.mandate.mandateId }),
+      body: JSON.stringify({ receipt, mandateId: active.mandateId }),
     });
     state.activeVerification = res;
     renderVerification();
@@ -1363,70 +1452,87 @@ async function handleVerify() {
 
 function renderAll() {
   renderMeta();
-  renderMandateSelect();
-  renderMandateDetails();
-  renderSequenceWindow();
-  renderManualSlotSelect();
-  renderTrace();
-  renderAttacks();
-  renderReceipt();
-  renderVerification();
-  renderDelivery();
+  if (PAGE === 'mandates') {
+    renderMandateSelect();
+    renderMandateDetails();
+    renderSequenceWindow();
+  }
+  if (PAGE === 'agent') {
+    renderManualSlotSelect();
+    renderTrace();
+    renderRunModeChip();
+    renderTraceDetail();
+    renderToolCalls();
+  }
+  if (PAGE === 'lab') {
+    renderAttacks();
+  }
+  if (PAGE === 'receipts') {
+    renderReceipt();
+    renderVerification();
+    renderDelivery();
+  }
   syncActionState();
   bindCopyButtons(document);
 }
 
 function wireEvents() {
-  $('issueForm').addEventListener('submit', handleIssue);
+  if (PAGE === 'mandates') {
+    $('issueForm')?.addEventListener('submit', handleIssue);
+    $('mandateSelect')?.addEventListener('change', async (e) => {
+      const id = e.target.value;
+      if (!id) {
+        state.selectedMandateId = null;
+        state.active = null;
+        state.activeReceipt = null;
+        state.activeVerification = null;
+        state.activeDelivery = null;
+        state.activeTrace = null;
+        state.lastExecutionResult = null;
+        state.attackReport = null;
+        renderAll();
+        return;
+      }
+      state.selectedMandateId = id;
+      setFeedback('issueFeedback', 'Loading mandate…', '');
+      try {
+        state.attackReport = null;
+        state.activeTrace = null;
+        state.lastExecutionResult = null;
+        state.activeDelivery = null;
+        await loadMandateDetail(id);
+        setFeedback('issueFeedback', '', '');
+        renderAll();
+      } catch (err) {
+        setFeedback('issueFeedback', `Could not load mandate: ${err.message}`, 'error');
+      }
+    });
+    $('refreshMandateBtn')?.addEventListener('click', () => refreshActiveMandate());
+    $('revokeBtn')?.addEventListener('click', handleRevoke);
+    $('delegateForm')?.addEventListener('submit', handleDelegate);
+  }
 
-  $('mandateSelect').addEventListener('change', async (e) => {
-    const id = e.target.value;
-    if (!id) {
-      state.selectedMandateId = null;
-      state.active = null;
-      state.activeReceipt = null;
-      state.activeVerification = null;
-      state.activeDelivery = null;
-      state.activeTrace = null;
-      state.lastExecutionResult = null;
-      state.attackReport = null;
-      renderAll();
-      return;
-    }
-    state.selectedMandateId = id;
-    setFeedback('issueFeedback', 'Loading mandate…', '');
-    try {
-      // reset view-specific state when switching mandate
-      state.attackReport = null;
-      state.activeTrace = null;
-      state.lastExecutionResult = null;
-      state.activeDelivery = null;
-      await loadMandateDetail(id);
-      setFeedback('issueFeedback', '', '');
-      renderAll();
-    } catch (err) {
-      setFeedback('issueFeedback', `Could not load mandate: ${err.message}`, 'error');
-    }
-  });
+  if (PAGE === 'agent') {
+    $('runAgentBtn')?.addEventListener('click', () => handleRunAgent(true));
+    $('proposeAgentBtn')?.addEventListener('click', () => handleRunAgent(false));
+    $('runManualBtn')?.addEventListener('click', handleManualExecute);
 
-  $('refreshMandateBtn').addEventListener('click', () => refreshActiveMandate());
+    // keyboard: Enter in goal field triggers run
+    $('agentGoal')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleRunAgent(true);
+      }
+    });
+  }
 
-  $('revokeBtn').addEventListener('click', handleRevoke);
+  if (PAGE === 'lab') {
+    $('runAttacksBtn')?.addEventListener('click', handleRunAttacks);
+  }
 
-  $('runAgentBtn').addEventListener('click', () => handleRunAgent(true));
-  $('proposeAgentBtn').addEventListener('click', () => handleRunAgent(false));
-  $('runManualBtn').addEventListener('click', handleManualExecute);
-
-  $('runAttacksBtn').addEventListener('click', handleRunAttacks);
-  $('verifyBtn').addEventListener('click', handleVerify);
-
-  // keyboard: Enter in goal field triggers run
-  $('agentGoal').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      handleRunAgent(true);
-    }
-  });
+  if (PAGE === 'receipts') {
+    $('verifyBtn')?.addEventListener('click', handleVerify);
+  }
 }
 
 async function boot() {
@@ -1438,28 +1544,30 @@ async function boot() {
   renderMeta();
   renderAgentModeChip();
 
-  // Load mandates
+  // Load mandates for all pages so agent/test/receipts work after navigating.
   await loadMandates();
-  renderMandateSelect();
+  if (PAGE === 'mandates') {
+    renderMandateSelect();
+  }
 
-  // Auto-select first mandate if any
+  // Auto-select newest mandate in session (last issued) if any.
   if (state.mandates.length > 0) {
-    state.selectedMandateId = state.mandates[0].mandateId;
-    $('mandateSelect').value = state.selectedMandateId;
+    const newest = state.mandates[state.mandates.length - 1];
+    state.selectedMandateId = newest.mandateId;
+    const sel = $('mandateSelect');
+    if (sel) sel.value = state.selectedMandateId;
     try {
       await loadMandateDetail(state.selectedMandateId);
     } catch (e) {
       console.warn('auto-load mandate failed', e);
     }
-  } else {
+  } else if (PAGE === 'mandates' && state.meta?.proof) {
     // Show proof summary context if present (no mandate in session)
-    if (state.meta?.proof) {
-      renderProofContext();
-    }
+    renderProofContext();
   }
 
   // If the mandate had receipts, try to auto-verify the latest
-  if (state.activeReceipt && state.active?.mandate) {
+  if (state.activeReceipt && state.active) {
     // don't block boot; verify in background
     autoVerifyLatest().catch(() => {});
   }
@@ -1468,11 +1576,11 @@ async function boot() {
 }
 
 async function autoVerifyLatest() {
-  if (!state.activeReceipt || !state.active?.mandate) return;
+  if (!state.activeReceipt || !state.active) return;
   try {
     const res = await api('/api/verify', {
       method: 'POST',
-      body: JSON.stringify({ receipt: state.activeReceipt, mandateId: state.active.mandate.mandateId }),
+      body: JSON.stringify({ receipt: state.activeReceipt, mandateId: state.active.mandateId }),
     });
     state.activeVerification = res;
     renderVerification();

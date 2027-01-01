@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Approve a finite batch of exact purchases for your AI agent. Let it work, then cancel everything it hasn't used in one on-chain transaction.">
+  <title>Let it buy — Cordon</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111214'/%3E%3Crect x='4' y='4' width='24' height='24' fill='%23f2a03d'/%3E%3Crect x='8' y='8' width='16' height='8' fill='%23f2ede1'/%3E%3Cpath d='M10 20h12v4H10z' fill='%23111214'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+  <div class="site-shell">
+    <!-- TOP BAR -->
+    <header class="topbar" role="banner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="brand-mark-inner"></span>
+        </div>
+        <div class="brand-name">
+          <span class="wordmark">CORDON</span>
+          <span class="wordmark-sub">FINITE PURCHASE BATCHES FOR TASK-SPECIFIC AI AGENTS</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="status-pills" id="statusPills" aria-label="System status">
+          <span class="pill pill-muted" id="pillHorizon"><span class="pill-dot"></span>Horizon</span>
+          <span class="pill pill-muted" id="pillAgent"><span class="pill-dot"></span>Agent</span>
+          <span class="pill pill-muted" id="pillProvider"><span class="pill-dot"></span>Provider</span>
+        </div>
+        <div class="testnet-badge" id="testnetBadge" role="status" aria-live="polite">
+          <span class="testnet-badge-dot" aria-hidden="true"></span>
+          <span class="testnet-badge-text">STELLAR TESTNET · NO MONETARY VALUE</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- LIVE TICKER (populated from /api/meta and proof.json) -->
+    <div class="ticker" aria-label="Live system facts">
+      <div class="ticker-label">LIVE SIGNAL</div>
+      <div class="ticker-viewport">
+        <div class="ticker-track" id="tickerTrack">
+          <span>STELLAR TESTNET · NO MONETARY VALUE</span>
+          <span>LOADING SYSTEM FACTS…</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PRIMARY PAGE NAVIGATION (real routes, one document per page) -->
+    <nav class="app-nav" aria-label="Primary pages">
+      <div class="nav-tabs" role="navigation" aria-label="Cordon workspace pages">
+        <a class="nav-tab is-active" href="/" id="tab-overview" data-view="overview" aria-current="page">
+          <span class="nav-num" aria-hidden="true">00</span><span class="nav-label">Overview</span>
+        </a>
+        <a class="nav-tab" href="/limits" id="tab-mandates" data-view="mandates">
+          <span class="nav-num" aria-hidden="true">01</span><span class="nav-label">Approve batch</span>
+        </a>
+        <a class="nav-tab is-active" href="/buy" id="tab-agent" data-view="agent" aria-current="page">
+          <span class="nav-num" aria-hidden="true">02</span><span class="nav-label">Let it buy</span>
+        </a>
+        <a class="nav-tab" href="/test" id="tab-lab" data-view="lab">
+          <span class="nav-num" aria-hidden="true">03</span><span class="nav-label">Test limits</span>
+        </a>
+        <a class="nav-tab" href="/receipts" id="tab-receipts" data-view="receipts">
+          <span class="nav-num" aria-hidden="true">04</span><span class="nav-label">Check receipt</span>
+        </a>
+      </div>
+      <div class="nav-caption" aria-hidden="true"><span class="nav-caption-mark"></span>APPROVE THE PURCHASES · CANCEL THE UNUSED</div>
+    </nav>
+
+    <!-- VIEW 02: AGENT EXECUTION -->
+    <section class="view" id="view-agent" data-view="agent" role="tabpanel" aria-labelledby="tab-agent">
+      <div class="view-head">
+        <div><p class="panel-eyebrow">PAGE 02 / LET IT BUY</p><h2 class="view-title">Let your agent work through the batch</h2></div>
+        <p class="view-note">Your agent picks what to buy from the approved purchases. It has no signing identity and cannot change the amount or who gets paid.</p>
+      </div>
+      <div class="workspace-grid workspace-agent">
+        <!-- AGENT EXECUTION -->
+        <section class="panel panel-agent reveal" aria-labelledby="agent-heading">
+          <div class="panel-head">
+            <div class="panel-head-left">
+              <span class="panel-index">03</span>
+              <div>
+                <p class="panel-eyebrow">STEP 03 / THE PURCHASE</p>
+                <h2 id="agent-heading" class="panel-title">Your agent takes from the batch</h2>
+              </div>
+            </div>
+            <div class="panel-head-right">
+              <span class="mode-chip" id="agentModeChip"><span class="mode-chip-dot"></span><span class="mode-chip-text">Agent: unknown</span></span>
+            </div>
+          </div>
+          <div class="panel-body">
+            <p class="panel-lead">Your agent picks what to buy from the live offers inside the batch you approved. It has no signing identity and cannot change the price, the amount, or who gets paid.</p>
+            <details class="tech-details"><summary>How the batch is enforced</summary><p>The local Ollama model may <em>propose</em> an offer and a slot through real tool calls. The host resolves payment fields from the signed mandate and provider quote, enforces the ordered policy checks, and submits the exact pre-authorized transaction envelope. The model never signs or constructs a payment.</p></details>
+
+            <div class="agent-controls">
+              <label class="field field-grow">
+                <span class="field-label">What should your agent buy?</span>
+                <input id="agentGoal" class="field-input" type="text" value="Buy the cheapest available market-data offer that fits this mandate." maxlength="400">
+              </label>
+              <div class="agent-buttons">
+                <button type="button" class="btn btn-primary" id="runAgentBtn">
+                  <span class="btn-label">Let the agent buy it</span>
+                  <span class="btn-arrow" aria-hidden="true">▶</span>
+                </button>
+                <button type="button" class="btn btn-secondary" id="proposeAgentBtn">
+                  <span class="btn-label">Propose only</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="manual-row">
+              <div class="manual-row-copy">
+                <p class="manual-row-title">Buy without the agent (separate control)</p>
+                <p class="manual-row-note">Use the next approved purchase directly, with the same limits and no model involved.</p>
+              </div>
+              <div class="manual-row-actions">
+                <label class="field field-inline">
+                  <span class="field-label">Slot</span>
+                  <select id="manualSlot" class="field-select field-select-compact" aria-label="Manual slot">
+                    <option value="">Auto</option>
+                  </select>
+                </label>
+                <button type="button" class="btn btn-ghost" id="runManualBtn">
+                  <span class="btn-label">Buy manually</span>
+                </button>
+              </div>
+            </div>
+            <div id="agentFeedback" class="inline-feedback" role="status" aria-live="polite"></div>
+
+            <div class="trace-layout">
+              <div class="trace-stages-block">
+                <div class="block-head">
+                  <h3 class="subhead">What happened, step by step</h3>
+                  <span class="block-meta" id="traceMeta">No run yet</span>
+                </div>
+                <ol class="trace-stages" id="traceStages" aria-label="Execution stages">
+                  <!-- rendered by JS -->
+                </ol>
+              </div>
+              <div class="trace-tools-block">
+                <div class="block-head">
+                  <h3 class="subhead">What the agent asked for</h3>
+                  <span class="block-meta" id="toolMeta">—</span>
+                </div>
+                <div id="toolCalls" class="tool-calls">
+                  <div class="empty-state empty-state-compact">
+                    <p class="empty-title">No tool calls yet</p>
+                    <p class="empty-body">Run the agent to see the real tools it called and what it chose.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- AGENT BOUNDARY SIDECAR -->
+        <aside class="agent-sidecar reveal" aria-label="Agent authority boundary">
+          <div class="sidecar-block sidecar-can">
+            <p class="sidecar-tag">YOUR AGENT CAN</p>
+            <ul>
+              <li>Pick an offer you already approved</li>
+              <li>Complete the purchase for you</li>
+              <li>Show you what it chose</li>
+            </ul>
+          </div>
+          <div class="sidecar-block sidecar-never">
+            <p class="sidecar-tag">YOUR AGENT CANNOT</p>
+            <ul>
+              <li>Hold a signing identity</li>
+              <li>Pay someone you didn't approve</li>
+              <li>Change an amount or buy past the batch</li>
+            </ul>
+          </div>
+          <div class="sidecar-note">
+            <p class="sidecar-tag">NO FAKE AI</p>
+            <p>Live single-machine demo uses local Ollama. With no usable runtime model endpoint or credentials, execution stops with <code>AGENT_PROVIDER_UNAVAILABLE</code> — never a simulated purchase.</p>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+
+    <footer class="footer" role="contentinfo">
+      <div class="footer-left">
+        <p class="footer-brand"><span class="footer-wordmark">CORDON</span> <span class="footer-sep">/</span> <span class="footer-tag">APPROVE THE PURCHASES · CANCEL THE UNUSED</span></p>
+        <div class="footer-note">Approve the purchases. Let your agent work. Cancel everything it hasn't used. <details class="tech-details tech-details-footer"><summary>How the batch works</summary><p>Your agent receives a finite set of pre-authorized payment envelopes, never a signing identity. Fixed destinations, fixed amounts, expiry limits, ledger-enforced sequence limits, one-transaction all-or-nothing cancellation, and independent reconciliation bound every spend. No smart contract deployment required. Not a server flag. Not an LLM.</p></details></div>
+      </div>
+      <div class="footer-right">
+        <p class="footer-meta"><span class="footer-label">Network</span> <span id="footerNetwork">Stellar Testnet</span></p>
+        <p class="footer-meta"><span class="footer-label">Value</span> <span>Testnet XLM has no monetary value</span></p>
+        <p class="footer-meta"><span class="footer-label">Build</span> <span class="mono" id="footerBuild">—</span></p>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <script type="module" src="/nav.js"></script>
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/motion.js"></script>
+</body>
+</html>

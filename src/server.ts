@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { randomUUID, randomBytes } from 'node:crypto';
 import { join, extname } from 'node:path';
 import { Hono } from 'hono';
@@ -370,19 +370,20 @@ app.post('/api/mandates', async (c) => {
     }
   }
 
-  // Generate distinct ephemeral channel and payer accounts per mandate.
+  // Generate distinct ephemeral channel per mandate. Child mandates reuse the
+  // parent's payer so delegation stays within one funding source and the
+  // parent's payer signature domain (validateDelegation requires same payer).
   const { Keypair } = await import('@stellar/stellar-sdk');
   const channelKp = Keypair.random();
-  const payerKp = Keypair.random();
+  const payerKp = parentBundle ? Keypair.fromSecret(parentBundle.payerSecret!) : Keypair.random();
   let funding: { status: string; error?: string } = { status: 'skipped' };
 
   if (createFunding && ledger.network === 'stellar-testnet') {
     await ensureProviderFunded();
     try {
-      await Promise.all([
-        fundTestnetAccount(channelKp.publicKey()),
-        fundTestnetAccount(payerKp.publicKey()),
-      ]);
+      const fundOps: Promise<unknown>[] = [fundTestnetAccount(channelKp.publicKey())];
+      if (!parentBundle) fundOps.push(fundTestnetAccount(payerKp.publicKey()));
+      await Promise.all(fundOps);
       funding = { status: 'friendbot-funded' };
     } catch (e) {
       return fail(c, 502, 'NETWORK_ERROR', `Testnet account funding failed: ${e instanceof Error ? e.message : String(e)}`, requestId);
@@ -390,11 +391,17 @@ app.post('/api/mandates', async (c) => {
   }
 
   const channelSecret = channelKp.secret();
-  const payerSecret = payerKp.secret();
+  const payerSecret = parentBundle ? parentBundle.payerSecret! : payerKp.secret();
+  const defaultPayees = parentBundle ? parentBundle.mandate.payees : [payerKp.publicKey()];
   const bundle = await issueMandate(
     {
-      label, payer: payerKp.publicKey(), payees: payees?.length ? payees : [payerKp.publicKey()],
-      asset: 'XLM', amountsStroops, expiresAt, parentMandateId,
+      label,
+      payer: payerKp.publicKey(),
+      payees: payees?.length ? payees : defaultPayees,
+      asset: 'XLM',
+      amountsStroops,
+      expiresAt,
+      parentMandateId,
     },
     { channelSecret, payerSecret, ownerSecret: OWNER_SECRET },
     ledger,
@@ -408,6 +415,50 @@ app.post('/api/mandates', async (c) => {
     if (!chain.ok) return fail(c, 400, chain.code ?? 'DELEGATION_WIDENING', chain.message ?? 'Invalid parent chain', requestId);
     const del = await validateDelegation(bundle.mandate, chain.ancestors, listBundles(), ledger);
     if (!del.ok) return fail(c, 400, del.code ?? 'DELEGATION_WIDENING', del.message ?? 'Delegation constraint violated', requestId);
+
+    // CONSERVATION: fence the parent's next N unused slots on-chain before
+    // activating this child. This makes the corresponding parent envelopes
+    // unspendable at the ledger (BumpSequence), so aggregate authority is
+    // conserved even if old parent envelopes are submitted directly.
+    // Decision+submit happen under the parent channel lock to prevent
+    // concurrent child issuances from allocating the same slots.
+    const allocation = await withChannelLock(parentBundle.mandate.channel, async () => {
+      const parentRecon = await reconcileMandate(parentBundle.mandate, ledger);
+      const pending = parentRecon.entries
+        .filter((e: any) => e.state === 'PENDING')
+        .sort((a: any, b: any) => Number(BigInt(a.seq) - BigInt(b.seq)));
+      const needed = bundle.mandate.windowSize;
+      if (pending.length < needed) {
+        return { ok: false as const, status: 400, code: 'BUDGET_EXCEEDED', message: `Parent has only ${pending.length} pending slot(s) available for allocation; requested ${needed}` };
+      }
+      const toFence = pending.slice(0, needed);
+      // Enforce contiguous-prefix allocation from the next pending slot.
+      const firstPendingIdx = parentBundle.mandate.commitments.findIndex((c: any) => c.seq === pending[0].seq);
+      const expected = parentBundle.mandate.commitments.slice(firstPendingIdx, firstPendingIdx + needed);
+      const contiguous = expected.length === needed && toFence.every((e: any, i: number) => e.seq === expected[i].seq);
+      if (!contiguous) {
+        return { ok: false as const, status: 400, code: 'DELEGATION_WIDENING', message: "Child allocation must cover a contiguous prefix of the parent's next pending slots" };
+      }
+      // Amount/destination conservation by slot: child slots must exactly match
+      // the parent slots they replace, so fenced parent authority == delegated
+      // child authority (no silent widening or silent loss).
+      for (let i = 0; i < needed; i++) {
+        if (bundle.mandate.commitments[i].amountStroops !== expected[i].amountStroops) {
+          return { ok: false as const, status: 400, code: 'DELEGATION_WIDENING', message: `Child slot ${i + 1} amount must exactly match parent slot amount ${expected[i].amountStroops} (got ${bundle.mandate.commitments[i].amountStroops})` };
+        }
+        if (bundle.mandate.commitments[i].destination !== expected[i].destination) {
+          return { ok: false as const, status: 400, code: 'DELEGATION_WIDENING', message: `Child slot ${i + 1} destination must match parent slot destination it replaces` };
+        }
+      }
+      const bumpTo = toFence[toFence.length - 1].seq; // fence allocated prefix
+      const rev = await revokeMandate(parentBundle.mandate.channel, parentBundle.channelSecret!, bumpTo, ledger);
+      return { ok: true as const, rev, bumpTo, fencedSlots: toFence.map((e: any) => e.slot) };
+    });
+    if (!allocation.ok) return fail(c, allocation.status, allocation.code as any, allocation.message, requestId);
+    // NOTE: we intentionally do NOT save a "revocation" record here. This is a
+    // partial allocation bump (ledger-enforced conservation), not a full mandate
+    // revocation. Saving it would make ancestor checks treat the parent as
+    // revoked and would block remaining parent/child execution.
   }
 
   await saveBundle(bundle);
@@ -752,11 +803,34 @@ app.get('/api/evidence', async (c) => c.json({ proof: await loadProofSummary() }
 
 const WEB_DIR = join(process.cwd(), 'src', 'web');
 
+async function resolveWebFile(p: string): Promise<string | null> {
+  const candidate = join(WEB_DIR, p === '/' ? 'index.html' : p.slice(1));
+  if (!candidate.startsWith(WEB_DIR)) return null;
+  try {
+    await stat(candidate);
+    return candidate;
+  } catch {
+    // If no extension, try appending .html (e.g. /limits → limits.html).
+    if (!extname(candidate)) {
+      const withHtml = candidate + '.html';
+      if (withHtml.startsWith(WEB_DIR)) {
+        try {
+          await stat(withHtml);
+          return withHtml;
+        } catch {
+          return null;
+        }
+      }
+    }
+    return null;
+  }
+}
+
 app.get('*', async (c) => {
   const p = c.req.path;
   if (p.startsWith('/api/')) return fail(c, 404, 'NOT_FOUND', 'Not found', c.get('requestId') as string);
-  const filePath = join(WEB_DIR, p === '/' ? 'index.html' : p.slice(1));
-  if (!filePath.startsWith(WEB_DIR)) return fail(c, 403, 'NOT_FOUND', 'Forbidden', c.get('requestId') as string);
+  const filePath = await resolveWebFile(p);
+  if (!filePath) return fail(c, 404, 'NOT_FOUND', 'Not found', c.get('requestId') as string);
   try {
     const content = await readFile(filePath);
     const mime: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };

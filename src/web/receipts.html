@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Approve a finite batch of exact purchases for your AI agent. Let it work, then cancel everything it hasn't used in one on-chain transaction.">
+  <title>Check receipt — Cordon</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23111214'/%3E%3Crect x='4' y='4' width='24' height='24' fill='%23f2a03d'/%3E%3Crect x='8' y='8' width='16' height='8' fill='%23f2ede1'/%3E%3Cpath d='M10 20h12v4H10z' fill='%23111214'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+
+  <div class="site-shell">
+    <!-- TOP BAR -->
+    <header class="topbar" role="banner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <span class="brand-mark-inner"></span>
+        </div>
+        <div class="brand-name">
+          <span class="wordmark">CORDON</span>
+          <span class="wordmark-sub">FINITE PURCHASE BATCHES FOR TASK-SPECIFIC AI AGENTS</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="status-pills" id="statusPills" aria-label="System status">
+          <span class="pill pill-muted" id="pillHorizon"><span class="pill-dot"></span>Horizon</span>
+          <span class="pill pill-muted" id="pillAgent"><span class="pill-dot"></span>Agent</span>
+          <span class="pill pill-muted" id="pillProvider"><span class="pill-dot"></span>Provider</span>
+        </div>
+        <div class="testnet-badge" id="testnetBadge" role="status" aria-live="polite">
+          <span class="testnet-badge-dot" aria-hidden="true"></span>
+          <span class="testnet-badge-text">STELLAR TESTNET · NO MONETARY VALUE</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- LIVE TICKER (populated from /api/meta and proof.json) -->
+    <div class="ticker" aria-label="Live system facts">
+      <div class="ticker-label">LIVE SIGNAL</div>
+      <div class="ticker-viewport">
+        <div class="ticker-track" id="tickerTrack">
+          <span>STELLAR TESTNET · NO MONETARY VALUE</span>
+          <span>LOADING SYSTEM FACTS…</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- PRIMARY PAGE NAVIGATION (real routes, one document per page) -->
+    <nav class="app-nav" aria-label="Primary pages">
+      <div class="nav-tabs" role="navigation" aria-label="Cordon workspace pages">
+        <a class="nav-tab is-active" href="/" id="tab-overview" data-view="overview" aria-current="page">
+          <span class="nav-num" aria-hidden="true">00</span><span class="nav-label">Overview</span>
+        </a>
+        <a class="nav-tab" href="/limits" id="tab-mandates" data-view="mandates">
+          <span class="nav-num" aria-hidden="true">01</span><span class="nav-label">Approve batch</span>
+        </a>
+        <a class="nav-tab" href="/buy" id="tab-agent" data-view="agent">
+          <span class="nav-num" aria-hidden="true">02</span><span class="nav-label">Let it buy</span>
+        </a>
+        <a class="nav-tab" href="/test" id="tab-lab" data-view="lab">
+          <span class="nav-num" aria-hidden="true">03</span><span class="nav-label">Test limits</span>
+        </a>
+        <a class="nav-tab is-active" href="/receipts" id="tab-receipts" data-view="receipts" aria-current="page">
+          <span class="nav-num" aria-hidden="true">04</span><span class="nav-label">Check receipt</span>
+        </a>
+      </div>
+      <div class="nav-caption" aria-hidden="true"><span class="nav-caption-mark"></span>APPROVE THE PURCHASES · CANCEL THE UNUSED</div>
+    </nav>
+
+    <!-- VIEW 04: RECEIPTS & DELIVERY -->
+    <section class="view" id="view-receipts" data-view="receipts" role="tabpanel" aria-labelledby="tab-receipts">
+      <div class="view-head">
+        <div><p class="panel-eyebrow">PAGE 04 / WHAT HAPPENED</p><h2 class="view-title">See what was bought, and what got cancelled</h2></div>
+        <p class="view-note">Confirm the payment really settled, the data really arrived, and every unused slot in the batch is dead on chain.</p>
+      </div>
+      <!-- RECEIPT & VERIFICATION -->
+      <section class="panel panel-receipt reveal" aria-labelledby="receipt-heading">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <span class="panel-index">05</span>
+            <div>
+              <p class="panel-eyebrow">STEP 05 / CHECK THE RESULT</p>
+              <h2 id="receipt-heading" class="panel-title">Did the payment and delivery really happen?</h2>
+            </div>
+          </div>
+          <div class="panel-head-right">
+            <button type="button" class="btn btn-secondary" id="verifyBtn">
+              <span class="btn-label">Check the receipt</span>
+              <span class="btn-arrow" aria-hidden="true">✓</span>
+            </button>
+          </div>
+        </div>
+        <div class="panel-body">
+          <p class="panel-lead">Don't take the app's word for it. Cordon checks the actual payment on the public ledger against the batch you approved, then checks the signed receipt and the delivered data. Nothing is hidden behind a server flag.</p>
+            <details class="tech-details"><summary>What the independent verifier checks</summary><p>It verifies the owner mandate signature, the Cordon service auditor attestation, the provider delivery signature, the commitment/MemoHash binding, the actual settled transaction, the asset/destination/amount against the mandate, and the on-chain revocation state. The receipt signer is disclosed as Cordon's service auditor key — a service-side attestation, not an owner signature.</p></details>
+
+          <div class="receipt-layout">
+            <div class="receipt-summary-block">
+              <div class="block-head">
+                <h3 class="subhead">Latest purchase</h3>
+                <span class="block-meta" id="receiptMeta">No receipt yet</span>
+              </div>
+              <div id="receiptSummary" class="receipt-summary">
+                <div class="empty-state empty-state-compact">
+                  <p class="empty-title">No purchase yet</p>
+                  <p class="empty-body">Let the agent buy something, and the receipt and public ledger link will appear here.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="receipt-checks-block">
+              <div class="block-head">
+                <h3 class="subhead">Result of the check</h3>
+                <span class="block-meta" id="verifyMeta">Not verified</span>
+              </div>
+              <div id="verifyChecks" class="verify-checks">
+                <div class="empty-state empty-state-compact">
+                  <p class="empty-title">No verification run</p>
+                  <p class="empty-body">Run the check to see whether the payment, amount, delivery, and cancellation status all match.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div id="verifyFeedback" class="inline-feedback" role="status" aria-live="polite"></div>
+        </div>
+      </section>
+
+      <!-- DELIVERY / RESOURCE -->
+      <section class="panel panel-delivery reveal" aria-labelledby="delivery-heading">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <span class="panel-index">06</span>
+            <div>
+              <p class="panel-eyebrow">WHAT YOU RECEIVED</p>
+              <h2 id="delivery-heading" class="panel-title">Did the thing you paid for arrive?</h2>
+            </div>
+          </div>
+          <div class="panel-head-right">
+            <span class="block-meta" id="deliveryMeta">Awaiting delivery</span>
+          </div>
+        </div>
+        <div class="panel-body">
+          <p class="panel-lead">The seller confirms the payment really landed before releasing the live data — so you can check that you got what you paid for, not just that money moved.</p>
+          <div id="deliveryBody" class="delivery-body">
+            <div class="empty-state empty-state-compact">
+              <p class="empty-title">No delivery yet</p>
+              <p class="empty-body">When your agent buys an offer, the real data it received appears here.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <footer class="footer" role="contentinfo">
+      <div class="footer-left">
+        <p class="footer-brand"><span class="footer-wordmark">CORDON</span> <span class="footer-sep">/</span> <span class="footer-tag">APPROVE THE PURCHASES · CANCEL THE UNUSED</span></p>
+        <div class="footer-note">Approve the purchases. Let your agent work. Cancel everything it hasn't used. <details class="tech-details tech-details-footer"><summary>How the batch works</summary><p>Your agent receives a finite set of pre-authorized payment envelopes, never a signing identity. Fixed destinations, fixed amounts, expiry limits, ledger-enforced sequence limits, one-transaction all-or-nothing cancellation, and independent reconciliation bound every spend. No smart contract deployment required. Not a server flag. Not an LLM.</p></details></div>
+      </div>
+      <div class="footer-right">
+        <p class="footer-meta"><span class="footer-label">Network</span> <span id="footerNetwork">Stellar Testnet</span></p>
+        <p class="footer-meta"><span class="footer-label">Value</span> <span>Testnet XLM has no monetary value</span></p>
+        <p class="footer-meta"><span class="footer-label">Build</span> <span class="mono" id="footerBuild">—</span></p>
+      </div>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
+  <script type="module" src="/nav.js"></script>
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/motion.js"></script>
+</body>
+</html>

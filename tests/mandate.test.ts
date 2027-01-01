@@ -571,4 +571,41 @@ describe('revokeMandate / revokeTree', () => {
   it('rejects empty revokeTree entries', async () => {
     await expect(revokeTree([], new InMemoryLedger())).rejects.toThrow(/at least one/i);
   });
+
+  it('API-shaped child issuance keeps parent payer so delegation validates', async () => {
+    const channelA = deterministicKeypair(1);
+    const payerA = deterministicKeypair(2);
+    const channelB = deterministicKeypair(5);
+    const ledger = new InMemoryLedger();
+    ledger.sequences.set(channelA.publicKey(), 1000n);
+    ledger.sequences.set(channelB.publicKey(), 2000n);
+
+    const parent = await issueMandate(
+      makeRequest({ amountsStroops: ['1000000', '1000000', '1000000'] }),
+      { channelSecret: channelA.secret(), payerSecret: payerA.secret(), ownerSecret: OWNER_SECRET },
+      ledger,
+      { now: NOW_MS, policySigner: { publicKey: OWNER_PUBLIC, secretKey: OWNER_SECRET } },
+    );
+
+    // Mirrors server.ts child issuance: new channel, but SAME payer as parent.
+    const child = await issueMandate(
+      makeRequest({
+        amountsStroops: ['1000000'],
+        parentMandateId: parent.mandate.mandateId,
+        payer: parent.mandate.payer,
+        payees: [parent.mandate.payees[0]],
+        expiresAt: new Date(NOW_MS + 1800_000).toISOString(),
+      }),
+      { channelSecret: channelB.secret(), payerSecret: payerA.secret(), ownerSecret: OWNER_SECRET },
+      ledger,
+      { now: NOW_MS, policySigner: { publicKey: OWNER_PUBLIC, secretKey: OWNER_SECRET } },
+    );
+
+    const byId = new Map([[parent.mandate.mandateId, parent.mandate], [child.mandate.mandateId, child.mandate]]);
+    const { ancestorChain, validateDelegation } = await import('../src/mandate.js');
+    const chain = ancestorChain(child.mandate, byId);
+    expect(chain.ok).toBe(true);
+    const del = await validateDelegation(child.mandate, chain.ancestors, [parent, child], ledger, { now: NOW_MS });
+    expect(del.ok).toBe(true);
+  });
 });

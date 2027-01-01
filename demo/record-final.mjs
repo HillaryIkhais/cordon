@@ -44,7 +44,7 @@ async function main() {
 
   // ---- 2. Set limits / issue mandate ----
   mark('issue-mandate');
-  await page.click('#tab-mandates');
+  await page.goto(`${BASE}/limits`, { waitUntil: 'networkidle' });
   await page.fill('#issueLabel', 'live-demo-mandate');
   await page.fill('#issueAmount', '0.002');
   await page.fill('#issueSlots', '3');
@@ -58,6 +58,27 @@ async function main() {
   }, null, { timeout: 90000 });
   mark('mandate-issued');
 
+  // ---- 2b. Delegate child mandate to specialist agent ----
+  mark('delegate');
+  await page.waitForFunction(() => {
+    const b = document.getElementById('delegateBlock');
+    return b && getComputedStyle(b).display !== 'none';
+  }, null, { timeout: 30000 });
+  await page.locator('#delegateBlock').scrollIntoViewIfNeeded().catch(() => {});
+  await page.fill('#delegateAgent', 'research-agent-1');
+  await page.fill('#delegateAmount', '0.001');
+  await page.fill('#delegateSlots', '2');
+  await page.fill('#delegateExpires', '15');
+  await sleep(500);
+  await page.click('#delegateBtn');
+  await page.waitForFunction(() => {
+    const f = document.getElementById('delegateFeedback');
+    return f && f.textContent.includes('Delegated to');
+  }, null, { timeout: 90000 });
+  const delegateFeedback = await page.locator('#delegateFeedback').textContent();
+  console.log('[record] delegate:', delegateFeedback);
+  if (!delegateFeedback.includes('Delegated to')) throw new Error(`Delegation failed: ${delegateFeedback}`);
+
   // ---- 3. Sequence window visual ----
   mark('sequence-window');
   await page.locator('#sequenceDiagram').scrollIntoViewIfNeeded().catch(() => {});
@@ -67,7 +88,7 @@ async function main() {
 
   // ---- 4a. Proposal-only agent run (real Ollama tool calls, no settlement) ----
   mark('agent-proposal');
-  await page.click('#tab-agent');
+  await page.goto(`${BASE}/buy`, { waitUntil: 'networkidle' });
   await page.fill('#agentGoal', 'Fetch the live XLM/USD market snapshot using an available offer and permitted slot');
   await sleep(400);
   await page.click('#proposeAgentBtn');
@@ -131,9 +152,8 @@ async function main() {
 
   // ---- 6. Try to break it ----
   mark('attack-suite');
-  await page.goto(`${BASE}/`, { waitUntil: 'networkidle' });
+  await page.goto(`${BASE}/test`, { waitUntil: 'networkidle' });
   await sleep(800);
-  await page.click('#tab-lab');
   await page.click('#runAttacksBtn');
   await page.waitForFunction(() => {
     const f = document.getElementById('labFeedback');
@@ -144,7 +164,7 @@ async function main() {
 
   // ---- 7. Stop the rest ----
   mark('revoke');
-  await page.click('#tab-mandates');
+  await page.goto(`${BASE}/limits`, { waitUntil: 'networkidle' });
   await page.click('#revokeBtn');
   await page.waitForFunction(() => {
     const f = document.getElementById('revokeFeedback');
@@ -155,7 +175,7 @@ async function main() {
 
   // ---- 8. Check receipt ----
   mark('verify');
-  await page.click('#tab-receipts');
+  await page.goto(`${BASE}/receipts`, { waitUntil: 'networkidle' });
   await page.click('#verifyBtn');
   await page.waitForFunction(() => {
     const f = document.getElementById('verifyFeedback');
