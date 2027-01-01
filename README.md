@@ -58,7 +58,7 @@ Cordon trades policy flexibility for a **demonstrable authorization capability**
 
 ```bash
 npm install
-npm test                                     # 93 deterministic unit tests (+ 8 browser E2E)
+npm test                                     # 94 deterministic unit tests (+ 8 browser E2E)
 npm run proof                                # live testnet issue → pay → revoke → reconcile
 npm run verify -- evidence/testnet/parent-receipt-1.json \
   --mandate evidence/testnet/parent-mandate.json \

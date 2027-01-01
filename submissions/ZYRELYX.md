@@ -36,7 +36,7 @@ A startup gives an AI agent a funded wallet keypair to pay for metered APIs. The
 - **11-step ordered policy guard** with stable error codes
 - **12 executed / 12 blocked live adversarial attacks** in the Security Lab; 1 honestly skipped (on-chain replay verified separately as `tx_bad_seq`)
 - **Typed SDK** and CLI verifier
-- **93 deterministic Vitest tests + 8 browser E2E tests** (fixture ledger, fully offline)
+- **94 deterministic Vitest tests + 8 browser E2E tests** (fixture ledger, fully offline)
 
 ## Links
 - **GitHub:** https://github.com/HillaryIkhais/cordon
@@ -69,7 +69,7 @@ See `REAL_VS_MOCKED.md`. Key honest notes:
 - Sequence limitations documented in `THREAT_MODEL.md` (sequence ordering, all-or-nothing revocation, shared revocation window)
 
 ## Rubric Mapping (Zyrelyx: 35/25/25/15)
-- **Technical Architecture & Engineering Depth (35%):** AI planner outside an ordered 11-step policy guard, keyless capability envelopes, canonical receipts, independent verifier, atomic revocation, typed SDK, 93 unit + 8 browser E2E tests, live Stellar testnet settlement
+- **Technical Architecture & Engineering Depth (35%):** AI planner outside an ordered 11-step policy guard, keyless capability envelopes, canonical receipts, independent verifier, atomic revocation, typed SDK, 94 unit + 8 browser E2E tests, live Stellar testnet settlement
 - **Innovation & Originality (25%):** Sequence-fenced mandates — combines sequence-fenced pre-authorization, keyless agent execution, on-chain revocation and independent payment reconciliation in one implementation
 - **Real-World Utility & Scalability (25%):** Prevents prompt-injected agent fund drainage, bounded spend, instant revocation, no contract deployment per user
 - **Execution & Demo Clarity (15%):** Live web app, Security Lab, narrated video, judge 60-second guide
