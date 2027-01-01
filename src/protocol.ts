@@ -117,6 +117,7 @@ export const DeliveryReceiptSchema = z.object({
 export type DeliveryReceipt = z.infer<typeof DeliveryReceiptSchema>;
 
 export const ProviderOfferSchema = z.object({
+  providerId: z.string().min(1).optional(),
   offerId: z.string().min(1),
   title: z.string().min(1),
   description: z.string().min(1),

@@ -6,7 +6,30 @@ import type {
   MandateBundle,
   SettlementReceipt,
   AgentTrace,
+  AgentStopStatus,
 } from './protocol.ts';
+
+/** Shared execution state across the Scout / Buyer / Auditor roles of one purchasing mission. */
+export interface MissionRecord {
+  missionId: string;
+  sessionId: string;
+  goal: string;
+  createdAt: string;
+  updatedAt: string;
+  status: 'DISCOVERING' | 'AUTHORIZED' | 'DELIVERED' | 'DENIED' | 'REVOKED' | 'FAILED';
+  selectedOfferId?: string;
+  selectedOfferTitle?: string;
+  scoutTraceStatus?: AgentStopStatus;
+  buyerTraceStatus?: AgentStopStatus;
+  mandateId?: string;
+  settlement?: { txHash: string; ledger: number; slot: number; receiptId: string };
+  delivery?: { resourceId: string; digest: string; sourceAttribution: string; payload: unknown };
+  audit?: { ok: boolean; checks: Array<{ name: string; ok: boolean; detail?: string }>; errors: string[]; verifiedAt: string };
+  overrunAttempt?: { ok: false; code: string; message: string; status: number };
+  revocation?: { txHash: string; ledger: number; bumpTo: string; replayCode?: string; replayTxHash?: string };
+  errors: string[];
+  traceIds: string[];
+}
 import { MandateBundleSchema, SettlementReceiptSchema } from './protocol.ts';
 
 // Secrets at rest are AES-256-GCM sealed. With CORDON_DATA_KEY set, sealed state
@@ -89,6 +112,7 @@ interface StoreDoc {
   traces: Record<string, AgentTrace>;
   sessions: Record<string, { createdAt: string; lastSeenAt: string; mandateIds: string[] }>;
   allocations: Record<string, AllocationRecord>;
+  missions: Record<string, MissionRecord>;
 }
 
 export interface StoreState {
@@ -98,7 +122,7 @@ export interface StoreState {
 }
 
 function emptyDoc(): StoreDoc {
-  return { version: 1, bundles: {}, receipts: {}, revocations: {}, idempotency: {}, traces: {}, sessions: {}, allocations: {} };
+  return { version: 1, bundles: {}, receipts: {}, revocations: {}, idempotency: {}, traces: {}, sessions: {}, allocations: {}, missions: {} };
 }
 
 let doc: StoreDoc = emptyDoc();
@@ -133,6 +157,7 @@ export async function initStore(): Promise<StoreState> {
       traces: parsed.traces && typeof parsed.traces === 'object' ? parsed.traces : {},
       sessions: parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
       allocations: parsed.allocations && typeof parsed.allocations === 'object' ? parsed.allocations : {},
+      missions: parsed.missions && typeof parsed.missions === 'object' ? parsed.missions : {},
     };
     // Drop invalid records rather than crashing startup.
     for (const [k, b] of Object.entries(doc.bundles)) {
@@ -307,4 +332,20 @@ export function getSession(sessionId: string) {
 
 export function listSessionIds(): string[] {
   return Object.keys(doc.sessions);
+}
+
+export async function saveMission(mission: MissionRecord): Promise<void> {
+  doc.missions = doc.missions ?? {};
+  doc.missions[mission.missionId] = mission;
+  await commit();
+}
+
+export function getMission(missionId: string): MissionRecord | undefined {
+  return doc.missions?.[missionId];
+}
+
+export function listMissionsForSession(sessionId: string): MissionRecord[] {
+  return Object.values(doc.missions ?? {})
+    .filter((m) => m.sessionId === sessionId)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }

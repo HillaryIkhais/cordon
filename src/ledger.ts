@@ -373,8 +373,10 @@ export class FixtureLedgerAdapter implements LedgerAdapter {
       operations: [...paymentOps, ...bumpOps],
     };
     this.addTx(fact);
+    // Stellar sets the source account's sequence to the submitted tx's seqNum
+    // (or a higher bumpTo), not seqNum + 1.
     const after = BigInt(this.sequences.get(source) ?? '1');
-    const next = (BigInt(seq) + 1n) > after ? (BigInt(seq) + 1n) : after;
+    const next = BigInt(seq) > after ? BigInt(seq) : after;
     this.sequences.set(source, next.toString());
     return { ok: true, hash, ledger };
   }

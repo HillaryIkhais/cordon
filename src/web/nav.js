@@ -7,6 +7,7 @@
  *   /buy     Let the agent buy from the batch
  *   /test    Try to break the batch (security lab)
  *   /receipts Check what was bought and what got cancelled
+ *   /mission  Run one continuous autonomous purchasing mission
  *
  * Native anchor navigation handles view switching. This module only marks the
  * current page's tab as active and keeps the nav caption in sync.
@@ -18,6 +19,7 @@ const PAGES = {
   '/buy': 'agent',
   '/test': 'lab',
   '/receipts': 'receipts',
+  '/mission': 'mission',
 };
 
 const TITLES = {
@@ -26,6 +28,7 @@ const TITLES = {
   agent: 'Let it buy — Cordon',
   lab: 'Test limits — Cordon',
   receipts: 'Check receipt — Cordon',
+  mission: 'Autonomous fleet — Cordon',
 };
 
 function currentPage() {

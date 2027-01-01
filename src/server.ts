@@ -21,15 +21,19 @@ import { verifyReceipt } from './verifier.ts';
 import { reconcileMandate } from './reconcile.ts';
 import { runAttackSuite } from './attacks.ts';
 import { getOllamaModelDigest, runAgentWorkflow } from './agents.ts';
-import { createProviderService } from './provider.ts';
+import { createProviderCatalog } from './catalog.ts';
+import { createExecutionEngine, ExecuteBodySchema } from './execution.ts';
+import type { ExecOutcome } from './execution.ts';
+import { createMissionRunner } from './mission.ts';
 import {
   initStore, storeState, saveBundle, getBundle, listBundles, listBundlesForSession, publicBundleView,
   saveReceipt, getReceipt, listReceipts, saveRevocation, getRevocations,
   saveIdempotency, getIdempotency, saveTrace, listTracesForSession, getSession as getSessionRecord, listSessionIds, touchSession, flush, DATA_KEY_EPHEMERAL,
   saveAllocation, getAllocation, listAllocations, deleteAllocation,
+  saveMission, getMission, listMissionsForSession,
 } from './store.ts';
-import type { AllocationRecord } from './store.ts';
-import type { MandateBundle, SettlementReceipt, AgentCapability, Mandate, SubmitResult } from './protocol.ts';
+import type { AllocationRecord, MissionRecord } from './store.ts';
+import type { MandateBundle, SettlementReceipt, AgentCapability, Mandate } from './protocol.ts';
 import {
   PORT, HORIZON_URL, OLLAMA_URL, OLLAMA_MODEL,
   OWNER_SECRET, AUDITOR_SECRET, PROVIDER_SIGNING_SECRET,
@@ -40,26 +44,30 @@ import { publicKeyFromSeed, assertDistinctIdentities } from './keys.ts';
 const OWNER_PUB = publicKeyFromSeed(OWNER_SECRET);
 const AUDITOR_PUB = publicKeyFromSeed(AUDITOR_SECRET);
 const PROVIDER_PUB = publicKeyFromSeed(PROVIDER_SIGNING_SECRET);
-assertDistinctIdentities({ owner: OWNER_PUB, auditor: AUDITOR_PUB, provider: PROVIDER_PUB });
 
 export const ledger = process.env.CORDON_MODE === 'fixture'
   ? new FixtureLedgerAdapter()
   : new StellarTestnetAdapter(HORIZON_URL);
 
-export const provider = createProviderService({
-  providerSecret: PROVIDER_SIGNING_SECRET,
+export const catalog = createProviderCatalog({
   ledger,
   expectedAuditorPublicKey: AUDITOR_PUB,
   expectedOwnerPublicKey: OWNER_PUB,
 });
+assertDistinctIdentities({
+  owner: OWNER_PUB,
+  auditor: AUDITOR_PUB,
+  ...Object.fromEntries(catalog.providers.map((p) => [p.providerId, p.providerPublicKey])),
+});
+const primaryProvider = catalog.providers[0];
 
 const app = new Hono<any>();
 
 // No wildcard CORS. Same-origin policy enforced on mutating requests.
 const rateWindows = new Map<string, number[]>();
 const channelLocks = new Map<string, Promise<unknown>>();
-const inFlight = new Map<string, Promise<Response>>();
 const allocationLocks = new Set<string>(); // process-local guard; persistent allocation records are the cross-restart source of truth
+const inFlight = new Map<string, Promise<ExecOutcome>>();
 const DATA_DIR_PATH = process.env.CORDON_DATA_DIR ?? join(process.cwd(), 'data');
 const ALLOC_LOCK_DIR = join(DATA_DIR_PATH, 'locks');
 
@@ -112,6 +120,46 @@ function rateLimit(key: string, limit: number, windowMs: number): boolean {
   rateWindows.set(key, hits);
   return true;
 }
+
+export const executeSlot = createExecutionEngine({
+  ledger,
+  catalog,
+  ownerPub: OWNER_PUB,
+  auditorPub: AUDITOR_PUB,
+  auditorSecret: AUDITOR_SECRET,
+  listBundles,
+  listReceipts,
+  getRevocations: (id) => getRevocations(id) as any[],
+  getIdempotency,
+  saveIdempotency,
+  saveReceipt,
+  rateLimit,
+  rateWindowHits: (key, windowMs) => (rateWindows.get(key) ?? []).filter((t) => Date.now() - t < windowMs).length,
+  withChannelLock,
+  inFlight,
+});
+
+export const missionRunner = createMissionRunner({
+  ledger,
+  catalog,
+  ownerSecret: OWNER_SECRET,
+  auditorSecret: AUDITOR_SECRET,
+  ownerPub: OWNER_PUB,
+  auditorPub: AUDITOR_PUB,
+  executeSlot,
+  fundTestnetAccount,
+  ensureProviderFunded,
+  getBundle,
+  listReceipts,
+  saveBundle,
+  saveTrace,
+  saveRevocation,
+  saveMission,
+  getMission,
+  touchSession,
+  withChannelLock,
+  revokeMandate,
+});
 
 function isHttps(c: any): boolean {
   return c.req.url.startsWith('https://') ||
@@ -295,6 +343,10 @@ async function fundTestnetAccount(address: string, tries = 4): Promise<void> {
       const res = await fetch(`https://friendbot.stellar.org?addr=${address}`, { signal: AbortSignal.timeout(12000) });
       if (res.ok) return;
       last = `HTTP ${res.status}`;
+      if (res.status === 400) {
+        const text = await res.text().catch(() => '');
+        if (/already funded/i.test(text)) return;
+      }
     } catch (e) {
       last = e instanceof Error ? e.message : String(e);
     }
@@ -305,22 +357,29 @@ async function fundTestnetAccount(address: string, tries = 4): Promise<void> {
 
 // The provider's Stellar receiving account must exist before a pre-signed
 // payment envelope can settle (otherwise Horizon rejects with op_no_destination).
-let providerFunded = ledger.network !== 'stellar-testnet';
-async function ensureProviderFunded(): Promise<boolean> {
-  if (providerFunded) return true;
-  for (let attempt = 0; attempt < 3 && !providerFunded; attempt++) {
+const fundedProviders = new Set<string>(ledger.network !== 'stellar-testnet' ? catalog.providers.map((p) => p.providerAddress) : []);
+async function fundCatalogProvider(address: string): Promise<boolean> {
+  if (fundedProviders.has(address)) return true;
+  for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const acc = await fetch(`${HORIZON_URL}/accounts/${provider.providerAddress}`, { signal: AbortSignal.timeout(6000) });
-      if (acc.ok) { providerFunded = true; return true; }
+      const acc = await fetch(`${HORIZON_URL}/accounts/${address}`, { signal: AbortSignal.timeout(6000) });
+      if (acc.ok) { fundedProviders.add(address); return true; }
     } catch {}
     try {
-      await fundTestnetAccount(provider.providerAddress, 2);
-      providerFunded = true;
+      await fundTestnetAccount(address, 2);
+      fundedProviders.add(address);
       return true;
     } catch {}
     await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
   }
   return false;
+}
+async function ensureProviderFunded(): Promise<boolean> {
+  let all = true;
+  for (const p of catalog.providers) {
+    all = (await fundCatalogProvider(p.providerAddress)) && all;
+  }
+  return all;
 }
 
 let horizonReachability = { ok: false, checkedAt: 0 };
@@ -395,7 +454,8 @@ app.get('/api/health', async (c) => {
     agentModel: OLLAMA_MODEL,
     modelAvailable: agentOk,
     providerAvailable: true,
-    providerAccountFunded: providerFunded,
+    providerAccountFunded: catalog.providers.every((p) => fundedProviders.has(p.providerAddress)),
+    catalogProviders: catalog.providers.length,
     distinctSigningIdentities: true,
     secretsAtRest: DATA_KEY_EPHEMERAL ? 'ephemeral-key' : 'encrypted-with-operator-key',
     persistenceWarning: DATA_KEY_EPHEMERAL ? 'Set CORDON_DATA_KEY for restart-persistent sealed secrets' : undefined,
@@ -407,21 +467,27 @@ app.get('/api/meta', async (c) => {
   const agentOk = await agentStatus();
   return c.json({
     name: 'Cordon',
-    tagline: 'Give agents spending authority without giving them signing authority',
+    tagline: 'Give AI agents purchasing power. Not control of your money.',
     mode: ledger.network,
     horizon: HORIZON_URL,
     identities: {
       ownerPublicKey: OWNER_PUB,
       auditorPublicKey: AUDITOR_PUB,
       providerPublicKey: PROVIDER_PUB,
-      providerStellarAddress: provider.providerAddress,
+      providerStellarAddress: primaryProvider.providerAddress,
+      catalogProviders: catalog.providers.map((p) => ({
+        providerId: p.providerId,
+        providerPublicKey: p.providerPublicKey,
+        providerAddress: p.providerAddress,
+        offerId: p.offer.offerId,
+      })),
       distinct: true,
     },
     auditorPublicKey: AUDITOR_PUB,
     ownerPublicKey: OWNER_PUB,
     providerPublicKey: PROVIDER_PUB,
     policyOrder: ['MANDATE_SIGNATURE','EXPIRY','CHANNEL_FENCE','SLOT_RANGE','SLOT_UNUSED','PAYEE_ALLOWED','AMOUNT_MATCH','ENVELOPE_INTEGRITY','COMMITMENT_BIND','PARENT_ACTIVE','RATE_LIMIT'],
-    features: ['sequence-fenced-mandates','keyless-agent-capability','onchain-bumpsequence-revoke','canonical-receipts','service-auditor-signed-receipts','independent-verifier','security-lab','ollama-tool-calling','provider-delivery-receipts'],
+    features: ['sequence-fenced-mandates','keyless-agent-capability','onchain-bumpsequence-revoke','canonical-receipts','service-auditor-signed-receipts','independent-verifier','security-lab','ollama-tool-calling','provider-delivery-receipts','multi-provider-catalog','specialised-agent-fleet','shared-mission-state','continuous-purchasing-mission'],
     agentProvider: { kind: 'ollama', model: OLLAMA_MODEL, available: agentOk },
     maxAtomicRevokeOps: MAX_ATOMIC_REVOKE_OPS,
     honestNote: 'Testnet only. Testnet XLM has no monetary value. Auditor and provider signatures are service-side attestations from distinct disclosed public keys, not owner signatures or a neutral external authority.',
@@ -638,133 +704,6 @@ app.get('/api/mandates/:id', async (c) => {
   });
 });
 
-const ExecuteBodySchema = z.object({
-  slot: z.number().int().min(1).max(16),
-  requestedAmountStroops: z.string().regex(/^[1-9][0-9]*$/).optional(),
-  requestedDestination: z.string().regex(/^G[A-Z2-7]{55}$/).optional(),
-  resource: z.object({ kind: z.string().min(1), digest: z.string().min(1), endpoint: z.string().optional() }).optional(),
-  offerId: z.string().optional(),
-  idempotencyKey: z.string().min(8).max(128).optional(),
-});
-
-async function executeSlot(
-  c: any,
-  bundle: MandateBundle,
-  parsed: z.infer<typeof ExecuteBodySchema>,
-  sessionId: string,
-  requestId: string,
-) {
-  const idemKey = c.req.header('idempotency-key') ?? parsed.idempotencyKey;
-  const idemScope = `exec:${bundle.mandate.mandateId}`;
-  const inFlightKey = idemKey ? `${idemScope}:${idemKey}` : undefined;
-  if (idemKey) {
-    const cached = getIdempotency(idemScope, idemKey);
-    if (cached) return c.json(cached);
-    const pending = inFlight.get(inFlightKey!);
-    if (pending) return pending;
-  }
-  const operation = withChannelLock(bundle.mandate.channel, async () => {
-    if (!rateLimit(`exec:${sessionId}`, 20, 60_000)) {
-      return fail(c, 429, 'RATE_LIMIT_EXCEEDED', 'Execution rate limit reached', requestId);
-    }
-    const recentRequests = (rateWindows.get(`exec:${sessionId}`) ?? []).filter((t) => Date.now() - t < 60_000).length;
-    const channelSeq = await ledger.loadAccountSequence(bundle.mandate.channel);
-    const usedSlots = listReceipts(bundle.mandate.mandateId).map((r) => r.slot);
-    const revocations = getRevocations(bundle.mandate.mandateId) as any[];
-    const anc = await verifyAncestorsAtExecution(bundle.mandate, listBundles(), ledger, revocations);
-    if (!anc.ok) {
-      return fail(c, 400, anc.code ?? 'PARENT_REVOKED', anc.message ?? 'Ancestor constraint violated', requestId, { ai_generated: false });
-    }
-    const decision = evaluateRequest({
-      capability: toAgentCapability(bundle),
-      slot: parsed.slot,
-      requestedAmountStroops: parsed.requestedAmountStroops,
-      requestedDestination: parsed.requestedDestination,
-      nowSeconds: Math.floor(Date.now() / 1000),
-      channelSequence: channelSeq,
-      usedSlots,
-      recentRequests,
-    });
-    if (!decision.ok) {
-      return fail(c, 400, decision.code, decision.message, requestId, { rejection: decision, ai_generated: false });
-    }
-
-    let res: SubmitResult;
-    try {
-      res = await ledger.submitEnvelopeRaw(decision.envelopeXdr);
-    } catch (e) {
-      return fail(c, 502, 'NETWORK_ERROR', e instanceof Error ? e.message : String(e), requestId, { rejection: decision });
-    }
-    if (!res.ok || !res.hash || res.ledger === undefined) {
-      return fail(c, 409, res.code === 'tx_bad_seq' ? 'CHANNEL_FENCED' : 'NETWORK_ERROR',
-        res.message ?? 'Ledger rejected envelope', requestId, { horizonCode: res.code, status: res.status, rejection: decision });
-    }
-
-    const offer = parsed.offerId ? provider.getOffer(parsed.offerId) : undefined;
-    const resource = offer
-      ? { kind: offer.resourceKind, digest: `pending-delivery:${res.hash}`, endpoint: offer.endpoint }
-      : parsed.resource ?? { kind: 'api', digest: 'sha256:demo' };
-    const receipt = buildReceipt({
-      mandate: bundle.mandate, slot: decision.slot, txHash: res.hash, ledger: res.ledger,
-      resource, auditorSecret: AUDITOR_SECRET, expectedAuditorPublicKey: AUDITOR_PUB,
-      settlementMode: ledger.network,
-    });
-    const verification = await verifyReceipt(receipt, bundle.mandate, ledger, {
-      expectedAuditorPublicKey: AUDITOR_PUB, expectedOwnerPublicKey: OWNER_PUB, retries: 8,
-    });
-    if (!verification.ok) {
-      return fail(c, 500, 'LEDGER_MISMATCH', 'Settlement receipt failed independent verification', requestId, { verification });
-    }
-    await saveReceipt(receipt);
-
-    let delivery: any;
-    if (offer) {
-      const providerCheck = await provider.verifyPayment({
-        offer, mandate: bundle.mandate, decision, receipt,
-      });
-      if (!providerCheck.ok) {
-        return fail(c, 502, 'LEDGER_MISMATCH', 'Provider payment verification failed', requestId, { providerCheck });
-      }
-      delivery = await provider.deliverResource({ offer, receipt });
-      const deliveryCheck = provider.verifyDeliveryReceipt(delivery.receipt, delivery.payload);
-      if (!deliveryCheck.ok) {
-        return fail(c, 500, 'RECEIPT_TAMPERED', deliveryCheck.reason ?? 'Delivery receipt invalid', requestId);
-      }
-      // Bind the final delivered payload digest into the receipt, re-sign and re-verify.
-      const finalReceipt = buildReceipt({
-        mandate: bundle.mandate, slot: decision.slot, txHash: res.hash, ledger: res.ledger,
-        resource: { kind: offer.resourceKind, digest: delivery.canonicalBytesHash, endpoint: offer.endpoint },
-        auditorSecret: AUDITOR_SECRET, expectedAuditorPublicKey: AUDITOR_PUB,
-        settlementMode: ledger.network,
-      });
-      await saveReceipt(finalReceipt);
-      const finalVerification = await verifyReceipt(finalReceipt, bundle.mandate, ledger, {
-        expectedAuditorPublicKey: AUDITOR_PUB, expectedOwnerPublicKey: OWNER_PUB, retries: 0,
-      });
-      delivery.verification = finalVerification;
-      const resultBody = {
-        ok: true, receipt: finalReceipt, verification: finalVerification,
-        delivery, txHash: res.hash, ledger: res.ledger, reconciled: res.reconciled ?? false,
-        ai_generated: false, executionMode: 'manual', requestId,
-      };
-      if (idemKey) await saveIdempotency(idemScope, idemKey, resultBody);
-      return c.json(resultBody);
-    }
-
-    const resultBody = {
-      ok: true, receipt, verification, txHash: res.hash, ledger: res.ledger,
-      reconciled: res.reconciled ?? false, ai_generated: false, executionMode: 'manual', requestId,
-    };
-    if (idemKey) await saveIdempotency(idemScope, idemKey, resultBody);
-    return c.json(resultBody);
-  });
-  if (inFlightKey) {
-    inFlight.set(inFlightKey, operation);
-    operation.finally(() => { if (inFlight.get(inFlightKey) === operation) inFlight.delete(inFlightKey); }).catch(() => undefined);
-  }
-  return operation;
-}
-
 app.post('/api/mandates/:id/execute', async (c) => {
   const requestId = c.get('requestId') as string;
   const { id: sessionId } = getSession(c);
@@ -772,7 +711,8 @@ app.post('/api/mandates/:id/execute', async (c) => {
   if (!bundle || bundle.sessionId !== sessionId) return fail(c, 404, 'MANDATE_NOT_FOUND', 'Mandate not found in this session', requestId);
   const parsed = await readJson(c, ExecuteBodySchema);
   if (!parsed.ok) return parsed.response;
-  return executeSlot(c, bundle, parsed.data, sessionId, requestId);
+  const out = await executeSlot(bundle, { ...parsed.data, idemKey: c.req.header('idempotency-key') }, sessionId, requestId);
+  return c.json(out.body, out.status as any);
 });
 
 const AgentRunSchema = z.object({
@@ -806,7 +746,7 @@ app.post('/api/agent/run', async (c) => {
   const result = await runAgentWorkflow({
     capability: toAgentCapability(bundle),
     goal,
-    offers: provider.listOffers(),
+    offers: catalog.listOffers(),
     usedSlots,
     channelSequence: channelSeq,
     ledger,
@@ -828,13 +768,13 @@ app.post('/api/agent/run', async (c) => {
   }
 
   // Explicit auto-execute path: host-submitted exact envelope, deterministic policy already approved.
-  const exec = await executeSlot(c, bundle, {
+  const exec = await executeSlot(bundle, {
     slot: result.decision.slot,
     requestedAmountStroops: result.decision.amountStroops,
     requestedDestination: result.decision.destination,
     offerId: result.offer.offerId,
   }, sessionId, requestId);
-  const execJson: any = await exec.json();
+  const execJson = exec.body;
   const body = {
     ...execJson,
     ai_generated: true,
@@ -843,7 +783,7 @@ app.post('/api/agent/run', async (c) => {
     trace: result.trace,
   };
   if (idemKey && execJson.ok) await saveIdempotency(`agent:${mandateId}`, idemKey, body);
-  return c.json(body, exec.status);
+  return c.json(body, exec.status as any);
 });
 
 app.post('/api/mandates/:id/revoke', async (c) => {
@@ -946,13 +886,106 @@ app.get('/api/receipts', (c) => {
   return c.json(listReceipts().filter((r) => ids.has(r.mandateId)));
 });
 
-app.get('/api/provider/offers', (c) => c.json({ offers: provider.listOffers(), providerAddress: provider.providerAddress }));
+app.get('/api/provider/offers', (c) => c.json({
+  offers: catalog.listOffers(),
+  providerAddress: primaryProvider.providerAddress,
+  providers: catalog.providers.map((p) => ({ providerId: p.providerId, providerPublicKey: p.providerPublicKey, providerAddress: p.providerAddress, offerId: p.offer.offerId })),
+}));
 app.get('/api/traces', (c) => {
   const { id: sessionId } = getSession(c);
   void sessionId;
   return c.json(listTracesForSession(sessionId, undefined, 10));
 });
 app.get('/api/evidence', async (c) => c.json({ proof: await loadProofSummary() }));
+
+/* ---------- AUTONOMOUS PURCHASING MISSION (future control plane) ---------- */
+
+const MissionGoalSchema = z.object({ goal: z.string().min(3).max(400) });
+
+function missionView(mission: MissionRecord, sessionId: string) {
+  const bundle = mission.mandateId ? getBundle(mission.mandateId) : undefined;
+  return {
+    ok: true,
+    mission,
+    traces: listTracesForSession(sessionId, undefined, 50).filter((t) => mission.traceIds.includes(t.traceId)),
+    bundle: bundle ? publicBundleView(bundle) : undefined,
+    requestId: undefined,
+  };
+}
+
+app.get('/api/missions', (c) => {
+  const { id: sessionId } = getSession(c);
+  return c.json({ missions: listMissionsForSession(sessionId) });
+});
+
+app.get('/api/mission/:id', (c) => {
+  const requestId = c.get('requestId') as string;
+  const { id: sessionId } = getSession(c);
+  const mission = getMission(c.req.param('id'));
+  if (!mission || mission.sessionId !== sessionId) {
+    return fail(c, 404, 'MANDATE_NOT_FOUND', 'Mission not found in this session', requestId);
+  }
+  return c.json({ ...missionView(mission, sessionId), requestId });
+});
+
+app.post('/api/mission/run', async (c) => {
+  const requestId = c.get('requestId') as string;
+  const { id: sessionId } = getSession(c);
+  if (!rateLimit(`mission:${sessionId}`, 6, 10 * 60_000) ||
+      !rateLimit('mission:global', ledger.network === 'fixture' ? 100 : 24, 10 * 60_000)) {
+    return fail(c, 429, 'RATE_LIMIT_EXCEEDED', 'Mission creation limit reached (testnet funding protection)', requestId);
+  }
+  const parsed = await readJson(c, MissionGoalSchema);
+  if (!parsed.ok) return parsed.response;
+  const result = await missionRunner.runFull(parsed.data.goal, sessionId, requestId);
+  const status = result.ok ? 200 : result.error?.status ?? 500;
+  return c.json({ ...missionView(result.mission, sessionId), steps: result.steps, error: result.error, requestId }, status as any);
+});
+
+app.post('/api/mission/start', async (c) => {
+  const requestId = c.get('requestId') as string;
+  const { id: sessionId } = getSession(c);
+  const parsed = await readJson(c, MissionGoalSchema);
+  if (!parsed.ok) return parsed.response;
+  const result = await missionRunner.discover(parsed.data.goal, sessionId, requestId);
+  return c.json({ ...missionView(result.mission, sessionId), requestId }, (result.ok ? 200 : result.status) as any);
+});
+
+app.post('/api/mission/:id/authorize', async (c) => {
+  const requestId = c.get('requestId') as string;
+  const { id: sessionId } = getSession(c);
+  const mission = getMission(c.req.param('id'));
+  if (!mission || mission.sessionId !== sessionId) return fail(c, 404, 'MANDATE_NOT_FOUND', 'Mission not found in this session', requestId);
+  const result = await missionRunner.authorize(mission, sessionId, requestId);
+  return c.json({ ...missionView(result.mission, sessionId), requestId }, (result.ok ? 200 : result.status) as any);
+});
+
+app.post('/api/mission/:id/purchase', async (c) => {
+  const requestId = c.get('requestId') as string;
+  const { id: sessionId } = getSession(c);
+  const mission = getMission(c.req.param('id'));
+  if (!mission || mission.sessionId !== sessionId) return fail(c, 404, 'MANDATE_NOT_FOUND', 'Mission not found in this session', requestId);
+  const result = await missionRunner.purchase(mission, sessionId, requestId);
+  return c.json({ ...missionView(result.mission, sessionId), execution: result.execution, audit: result.audit, requestId }, (result.ok ? 200 : result.status) as any);
+});
+
+app.post('/api/mission/:id/overrun', async (c) => {
+  const requestId = c.get('requestId') as string;
+  const { id: sessionId } = getSession(c);
+  const mission = getMission(c.req.param('id'));
+  if (!mission || mission.sessionId !== sessionId) return fail(c, 404, 'MANDATE_NOT_FOUND', 'Mission not found in this session', requestId);
+  const result = await missionRunner.attemptOverrun(mission, sessionId, requestId);
+  return c.json({ ...missionView(result.mission, sessionId), blocked: result.blocked, code: result.code, message: result.message, requestId }, result.ok ? 200 : 409);
+});
+
+app.post('/api/mission/:id/revoke', async (c) => {
+  const requestId = c.get('requestId') as string;
+  const { id: sessionId } = getSession(c);
+  const mission = getMission(c.req.param('id'));
+  if (!mission || mission.sessionId !== sessionId) return fail(c, 404, 'MANDATE_NOT_FOUND', 'Mission not found in this session', requestId);
+  const result = await missionRunner.revoke(mission, sessionId, requestId);
+  return c.json({ ...missionView(result.mission, sessionId), requestId }, result.ok ? 200 : 409);
+});
 
 const WEB_DIR = join(process.cwd(), 'src', 'web');
 
@@ -1031,7 +1064,7 @@ export async function start() {
   console.log(`[cordon] store ready (restored=${store.restored})`);
   if (ledger.network === 'stellar-testnet') {
     const funded = await ensureProviderFunded();
-    console.log(`[cordon] provider receiving account ${provider.providerAddress} funded=${funded}`);
+    console.log(`[cordon] catalog providers funded=${funded}: ${catalog.providers.map((p) => `${p.offer.offerId}=${p.providerAddress}`).join(', ')}`);
   }
   await new Promise<void>((resolve) => server.listen(PORT, () => {
     console.log(`Cordon API listening on http://127.0.0.1:${PORT} (mode=${ledger.network})`);

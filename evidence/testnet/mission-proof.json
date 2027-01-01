@@ -1,0 +1,296 @@
+{
+  "network": "stellar-testnet",
+  "horizon": "https://horizon-testnet.stellar.org",
+  "tagline": "Give AI agents purchasing power. Not control of your money.",
+  "identities": {
+    "ownerPublicKey": "1253c9a3c1f00331bfb56b931ab3df59d10e6b9070d4912d59da2b9da5630178",
+    "auditorPublicKey": "fe2ad67a195bf8cbf60b38abfeb163b3f82d4e4705177c3d2a2bf1cfc01c3fd4",
+    "providerPublicKey": "5e9e122185f18615f2c30ec69f94e3322f5daad58e66d79c34a85ab887763e3a",
+    "providerStellarAddress": "GBPJ4ERBQXYYMFPSYMHMNH4U4MZC6XNK2WHGNV44GSUFVOEHOY7DVO4I",
+    "catalogProviders": [
+      {
+        "providerId": "market-data-provider",
+        "providerPublicKey": "5e9e122185f18615f2c30ec69f94e3322f5daad58e66d79c34a85ab887763e3a",
+        "providerAddress": "GBPJ4ERBQXYYMFPSYMHMNH4U4MZC6XNK2WHGNV44GSUFVOEHOY7DVO4I",
+        "offerId": "xlm-usd-market-snapshot"
+      },
+      {
+        "providerId": "ledger-telemetry-provider",
+        "providerPublicKey": "f59e35593bd3b95f3445ccc75b037303b936ec756989e8d0561ed7d6a81def42",
+        "providerAddress": "GD2Z4NKZHPJ3SXZUIXGMOWYDOMB3SNXMOVUYT2GQKYPNPVVIDXXUESX4",
+        "offerId": "stellar-ledger-pulse"
+      },
+      {
+        "providerId": "network-fees-provider",
+        "providerPublicKey": "62e83ab4b504b05ad09fa4b08f3d5c04bebe22b5001de4df2506bf95d3c10f9d",
+        "providerAddress": "GBROQOVUWUCLAWWQT6SLBDZ5LQCL5PRCWUAB3ZG7EUDL7FOTYEHZ3Y65",
+        "offerId": "stellar-fee-stats"
+      }
+    ],
+    "distinct": true
+  },
+  "executedAt": "2027-01-01T11:37:40.463Z",
+  "mission": {
+    "missionId": "24a284b2-332a-4228-afff-81c67271cf23",
+    "sessionId": "2830b249-c335-4236-b1b3-cbdc3dbefe23",
+    "goal": "Buy me the live XLM/USD market price snapshot",
+    "createdAt": "2027-01-01T11:36:53.259Z",
+    "updatedAt": "2027-01-01T11:37:40.463Z",
+    "status": "REVOKED",
+    "selectedOfferId": "xlm-usd-market-snapshot",
+    "selectedOfferTitle": "Live XLM/USD market snapshot",
+    "scoutTraceStatus": "AGENT_PROPOSAL",
+    "errors": [],
+    "traceIds": [
+      "8197a9e5-fb94-4699-8ff7-17edc192a2ba",
+      "9f790370-2257-4757-bd7a-c27aff78fe68"
+    ],
+    "mandateId": "3e9218efc9c16d7cdd37a9b80088ff044e9b994c225ecf7d23da3639e2ea7a01",
+    "buyerTraceStatus": "AGENT_PROPOSAL",
+    "settlement": {
+      "txHash": "bfa426805a83ef1b09f6f2353a58e37c906eb7bc573125959e481ff7d8b48ed6",
+      "ledger": 6555956,
+      "slot": 1,
+      "receiptId": "34073e8a2f3bdbbae2d376b89feb7a8ae8785d34877d4890c7eb4a12a3cce63d"
+    },
+    "delivery": {
+      "resourceId": "xlm-usd-market-snapshot:bfa426805a83ef1b09f6f2353a58e37c906eb7bc573125959e481ff7d8b48ed6",
+      "digest": "9ed7d05f1edd082ad261e34f9f0e068787703f9a721985169a36cabc505f051a",
+      "sourceAttribution": "Data from CoinGecko public API (no API key)",
+      "payload": {
+        "source": "CoinGecko",
+        "asset": "XLM",
+        "currency": "USD",
+        "priceUsd": 0.107541,
+        "change24hPct": -1.2769508846331676,
+        "observedAt": "2027-01-01T11:37:25.831Z"
+      }
+    },
+    "audit": {
+      "ok": true,
+      "checks": [
+        {
+          "name": "independentSettlementVerification",
+          "ok": true
+        },
+        {
+          "name": "offerAndMandateExactMatch",
+          "ok": true
+        },
+        {
+          "name": "providerVerifiedSettlement",
+          "ok": true
+        },
+        {
+          "name": "providerDeliverySignature",
+          "ok": true
+        },
+        {
+          "name": "deliverySettlementLinkage",
+          "ok": true
+        },
+        {
+          "name": "realResourcePayload",
+          "ok": true
+        }
+      ],
+      "errors": [],
+      "verifiedAt": "2027-01-01T11:37:27.664Z"
+    },
+    "overrunAttempt": {
+      "ok": false,
+      "code": "AMOUNT_EXCEEDS_SLOT",
+      "message": "Requested 40000 stroops, slot allows 20000",
+      "status": 400
+    },
+    "revocation": {
+      "txHash": "4d60b39d1c7367af15dfaf1316d29798ff8caee7e04f5a61e8b9ddfb06c817d0",
+      "ledger": 6555958,
+      "bumpTo": "28157595139178498",
+      "replayCode": "tx_bad_seq",
+      "replayTxHash": "03347e5998493202d204fd2d223cd5d7f70fc71a855f170cf04d1e52048348a0"
+    }
+  },
+  "traces": [
+    {
+      "traceId": "8197a9e5-fb94-4699-8ff7-17edc192a2ba",
+      "sessionId": "2830b249-c335-4236-b1b3-cbdc3dbefe23",
+      "mandateId": "",
+      "requestId": "5ab0826b-170f-4797-a27c-9326c5028cbc",
+      "intent": "[SCOUT] Buy me the live XLM/USD market price snapshot",
+      "startedAt": "2027-01-01T11:36:46.756Z",
+      "status": "AGENT_PROPOSAL",
+      "aiGenerated": true,
+      "model": "llama3.2:latest",
+      "modelDigest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+      "toolCalls": [
+        {
+          "traceId": "8197a9e5-fb94-4699-8ff7-17edc192a2ba",
+          "requestId": "5ab0826b-170f-4797-a27c-9326c5028cbc",
+          "timestamp": "2027-01-01T11:36:47.710Z",
+          "actor": "llama3.2:latest (a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72)",
+          "tool": "list_catalog_offers",
+          "input": {},
+          "result": {
+            "offers": [
+              {
+                "offerId": "xlm-usd-market-snapshot",
+                "title": "Live XLM/USD market snapshot",
+                "description": "A live public market-data snapshot served only after confirmed testnet settlement.",
+                "resourceKind": "market-data",
+                "amountStroops": "20000",
+                "sourceAttribution": "Data from CoinGecko public API (no API key)"
+              },
+              {
+                "offerId": "stellar-ledger-pulse",
+                "title": "Stellar testnet ledger pulse",
+                "description": "Latest closed testnet ledger sequence, close time and transaction count from Horizon.",
+                "resourceKind": "ledger-telemetry",
+                "amountStroops": "20000",
+                "sourceAttribution": "Data from Stellar Horizon public testnet API (no API key)"
+              },
+              {
+                "offerId": "stellar-fee-stats",
+                "title": "Stellar testnet fee statistics",
+                "description": "Live network fee percentiles and ledger capacity window from Horizon.",
+                "resourceKind": "network-fees",
+                "amountStroops": "20000",
+                "sourceAttribution": "Data from Stellar Horizon public testnet API (no API key)"
+              }
+            ]
+          },
+          "latencyMs": 0
+        },
+        {
+          "traceId": "8197a9e5-fb94-4699-8ff7-17edc192a2ba",
+          "requestId": "5ab0826b-170f-4797-a27c-9326c5028cbc",
+          "timestamp": "2027-01-01T11:36:53.237Z",
+          "actor": "llama3.2:latest (a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72)",
+          "tool": "select_offer",
+          "input": {
+            "offerId": "xlm-usd-market-snapshot",
+            "reasoning": "This offer satisfies the goal of getting a live XLM/USD market price snapshot as it provides a recent and accurate market data snapshot."
+          },
+          "result": {
+            "offerId": "xlm-usd-market-snapshot",
+            "ok": true,
+            "reason": "Exact catalog offer selected"
+          },
+          "latencyMs": 0,
+          "policyDecision": "POLICY_APPROVED"
+        }
+      ],
+      "stages": [
+        {
+          "name": "SCOUT INTENT",
+          "state": "ok",
+          "detail": "Buy me the live XLM/USD market price snapshot"
+        },
+        {
+          "name": "LIST CATALOG OFFERS",
+          "state": "ok",
+          "detail": "{\"offers\":[{\"offerId\":\"xlm-usd-market-snapshot\",\"title\":\"Live XLM/USD market snapshot\",\"description\":\"A live public market-data snapshot served only after confirmed testnet settlement.\",\"resourceKind\":\"market-data\",\"amountStroops\":\"20000\",\"sourceAttribution\":\"Data from CoinGecko public API (no API key)\"},{\"offerId\":\"stellar-ledger-pulse\",\"title\":\"Stellar testnet ledger pulse\",\"description\":\"Latest"
+        },
+        {
+          "name": "SELECT OFFER",
+          "state": "ok",
+          "detail": "{\"offerId\":\"xlm-usd-market-snapshot\",\"ok\":true,\"reason\":\"Exact catalog offer selected\"}"
+        },
+        {
+          "name": "SCOUT SELECTED",
+          "state": "ok",
+          "detail": "xlm-usd-market-snapshot \u2192 Live XLM/USD market snapshot"
+        }
+      ]
+    },
+    {
+      "traceId": "9f790370-2257-4757-bd7a-c27aff78fe68",
+      "sessionId": "2830b249-c335-4236-b1b3-cbdc3dbefe23",
+      "mandateId": "3e9218efc9c16d7cdd37a9b80088ff044e9b994c225ecf7d23da3639e2ea7a01",
+      "requestId": "5ab0826b-170f-4797-a27c-9326c5028cbc",
+      "intent": "[BUYER] Buy me the live XLM/USD market price snapshot \u2192 xlm-usd-market-snapshot",
+      "startedAt": "2027-01-01T11:37:01.490Z",
+      "status": "AGENT_PROPOSAL",
+      "aiGenerated": true,
+      "model": "llama3.2:latest",
+      "modelDigest": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72",
+      "toolCalls": [
+        {
+          "traceId": "9f790370-2257-4757-bd7a-c27aff78fe68",
+          "requestId": "5ab0826b-170f-4797-a27c-9326c5028cbc",
+          "timestamp": "2027-01-01T11:37:10.088Z",
+          "actor": "llama3.2:latest (a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72)",
+          "tool": "inspect_available_slots",
+          "input": {},
+          "result": {
+            "availableSlots": [
+              {
+                "slot": 1,
+                "destination": "GBPJ4ERBQXYYMFPSYMHMNH4U4MZC6XNK2WHGNV44GSUFVOEHOY7DVO4I",
+                "amountStroops": "20000",
+                "seq": "28157595139178497",
+                "commitmentHash": "d5c5b27f7173689da15ac26a7545af722982e22482708de8accf302eaea6f185"
+              },
+              {
+                "slot": 2,
+                "destination": "GBPJ4ERBQXYYMFPSYMHMNH4U4MZC6XNK2WHGNV44GSUFVOEHOY7DVO4I",
+                "amountStroops": "20000",
+                "seq": "28157595139178498",
+                "commitmentHash": "d9474cbe428461bb5ded56a719bbc46644e5eff48e29cc1b846ceb4cbfcf13c5"
+              }
+            ],
+            "usedSlots": []
+          },
+          "latencyMs": 0
+        },
+        {
+          "traceId": "9f790370-2257-4757-bd7a-c27aff78fe68",
+          "requestId": "5ab0826b-170f-4797-a27c-9326c5028cbc",
+          "timestamp": "2027-01-01T11:37:16.956Z",
+          "actor": "llama3.2:latest (a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72)",
+          "tool": "request_purchase",
+          "input": {
+            "offerId": "xlm-usd-market-snapshot",
+            "slot": 1,
+            "reasoning": "Buy live XLM/USD market price snapshot"
+          },
+          "result": {
+            "offerId": "xlm-usd-market-snapshot",
+            "slot": 1,
+            "policyDecision": "POLICY_APPROVED",
+            "reason": "Host resolves destination and amount from signed offer and mandate commitment"
+          },
+          "latencyMs": 0,
+          "policyDecision": "POLICY_APPROVED"
+        }
+      ],
+      "stages": [
+        {
+          "name": "BUYER INTENT",
+          "state": "ok",
+          "detail": "Buy me the live XLM/USD market price snapshot \u2192 xlm-usd-market-snapshot"
+        },
+        {
+          "name": "MANDATE INSPECTED",
+          "state": "ok",
+          "detail": "2 permitted slots"
+        },
+        {
+          "name": "INSPECT AVAILABLE SLOTS",
+          "state": "ok",
+          "detail": "{\"availableSlots\":[{\"slot\":1,\"destination\":\"GBPJ4ERBQXYYMFPSYMHMNH4U4MZC6XNK2WHGNV44GSUFVOEHOY7DVO4I\",\"amountStroops\":\"20000\",\"seq\":\"28157595139178497\",\"commitmentHash\":\"d5c5b27f7173689da15ac26a7545af722982e22482708de8accf302eaea6f185\"},{\"slot\":2,\"destination\":\"GBPJ4ERBQXYYMFPSYMHMNH4U4MZC6XNK2WHGNV44GSUFVOEHOY7DVO4I\",\"amountStroops\":\"20000\",\"seq\":\"28157595139178498\",\"commitmentHash\":\"d9474cbe4284"
+        },
+        {
+          "name": "REQUEST PURCHASE",
+          "state": "ok",
+          "detail": "{\"offerId\":\"xlm-usd-market-snapshot\",\"slot\":1,\"policyDecision\":\"POLICY_APPROVED\",\"reason\":\"Host resolves destination and amount from signed offer and mandate commitment\"}"
+        },
+        {
+          "name": "POLICY APPROVED",
+          "state": "ok",
+          "detail": "slot 1 \u2192 GBPJ4ERBQXYYMFPSYMHMNH4U4MZC6XNK2WHGNV44GSUFVOEHOY7DVO4I 20000 stroops"
+        }
+      ]
+    }
+  ]
+}

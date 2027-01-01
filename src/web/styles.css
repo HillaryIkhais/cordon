@@ -797,7 +797,7 @@ textarea:focus-visible, [tabindex]:focus-visible {
   .nav-tabs { flex: 1 1 100%; }
   .nav-tab { flex: 1 1 40%; padding: 11px 10px; font-size: 11px; gap: 6px; border-bottom: 1px solid var(--paper-3); }
   .nav-caption { display: none; }
-  .mandate-layout, .trace-layout, .receipt-layout { grid-template-columns: minmax(0, 1fr); }
+  .mandate-layout, .trace-layout, .receipt-layout, .mission-layout { grid-template-columns: minmax(0, 1fr); }
   .brief-card { padding: 16px; }
   .overview-launch { padding: 16px; }
   .field-row { grid-template-columns: minmax(0, 1fr); }
@@ -817,6 +817,23 @@ textarea:focus-visible, [tabindex]:focus-visible {
   .lab-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero-title { font-size: 2.4rem; }
 }
+/* Autonomous fleet / mission page */
+.mission-layout { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(280px, 0.85fr); gap: 18px; align-items: start; }
+.mission-main, .mission-side { display: grid; gap: 16px; }
+.mission-actions { flex-wrap: wrap; gap: 8px; }
+.mission-steps { display: grid; gap: 10px; }
+.mission-step { grid-template-columns: 34px minmax(0, 1fr); align-items: start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--paper-3); }
+.mission-step:last-child { border-bottom: none; }
+.mission-step-num { font-size: 14px; font-weight: 700; padding-top: 1px; }
+.mission-step-body { display: grid; gap: 3px; font-size: 13px; }
+.mission-step-detail { font-size: 11px; color: var(--ink-2); word-break: break-word; }
+.mission-catalog { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--paper-3); }
+.mission-catalog-title { font-size: 10px; letter-spacing: .08em; color: var(--ink-2); margin-bottom: 8px; }
+.mission-traces, .mission-history { display: grid; gap: 10px; }
+.mission-history-item { justify-content: flex-start; text-align: left; gap: 8px; overflow: hidden; }
+.mission-history-item span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.delivery-body { white-space: pre-wrap; word-break: break-word; font-size: 11px; line-height: 1.5; max-height: 320px; overflow: auto; padding: 12px; background: var(--paper-2); border: 1px solid var(--paper-3); }
+@media (max-width: 900px) { .mission-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }

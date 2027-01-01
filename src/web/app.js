@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 // Which page of the site we are on (real routes, one document per page).
 function pageKey() {
   const path = window.location.pathname.replace(/\/$/, '') || '/';
-  const map = { '/': 'overview', '/limits': 'mandates', '/buy': 'agent', '/test': 'lab', '/receipts': 'receipts' };
+  const map = { '/': 'overview', '/limits': 'mandates', '/buy': 'agent', '/test': 'lab', '/receipts': 'receipts', '/mission': 'mission' };
   return map[path] || 'overview';
 }
 
