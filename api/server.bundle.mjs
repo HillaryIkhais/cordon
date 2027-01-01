@@ -1,6 +1,6 @@
 // src/server.ts
 import { createServer } from "node:http";
-import { readFile as readFile2 } from "node:fs/promises";
+import { readFile as readFile2, stat } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { join, extname } from "node:path";
 import { Hono } from "hono";
@@ -2629,27 +2629,27 @@ app.post("/api/mandates", async (c) => {
   }
   const { Keypair: Keypair4 } = await import("@stellar/stellar-sdk");
   const channelKp = Keypair4.random();
-  const payerKp = Keypair4.random();
+  const payerKp = parentBundle ? Keypair4.fromSecret(parentBundle.payerSecret) : Keypair4.random();
   let funding = { status: "skipped" };
   if (createFunding && ledger.network === "stellar-testnet") {
     await ensureProviderFunded();
     try {
-      await Promise.all([
-        fundTestnetAccount(channelKp.publicKey()),
-        fundTestnetAccount(payerKp.publicKey())
-      ]);
+      const fundOps = [fundTestnetAccount(channelKp.publicKey())];
+      if (!parentBundle) fundOps.push(fundTestnetAccount(payerKp.publicKey()));
+      await Promise.all(fundOps);
       funding = { status: "friendbot-funded" };
     } catch (e) {
       return fail(c, 502, "NETWORK_ERROR", `Testnet account funding failed: ${e instanceof Error ? e.message : String(e)}`, requestId);
     }
   }
   const channelSecret = channelKp.secret();
-  const payerSecret = payerKp.secret();
+  const payerSecret = parentBundle ? parentBundle.payerSecret : payerKp.secret();
+  const defaultPayees = parentBundle ? parentBundle.mandate.payees : [payerKp.publicKey()];
   const bundle = await issueMandate(
     {
       label,
       payer: payerKp.publicKey(),
-      payees: payees?.length ? payees : [payerKp.publicKey()],
+      payees: payees?.length ? payees : defaultPayees,
       asset: "XLM",
       amountsStroops,
       expiresAt,
@@ -2666,6 +2666,33 @@ app.post("/api/mandates", async (c) => {
     if (!chain.ok) return fail(c, 400, chain.code ?? "DELEGATION_WIDENING", chain.message ?? "Invalid parent chain", requestId);
     const del = await validateDelegation(bundle.mandate, chain.ancestors, listBundles(), ledger);
     if (!del.ok) return fail(c, 400, del.code ?? "DELEGATION_WIDENING", del.message ?? "Delegation constraint violated", requestId);
+    const allocation = await withChannelLock(parentBundle.mandate.channel, async () => {
+      const parentRecon = await reconcileMandate(parentBundle.mandate, ledger);
+      const pending = parentRecon.entries.filter((e) => e.state === "PENDING").sort((a, b) => Number(BigInt(a.seq) - BigInt(b.seq)));
+      const needed = bundle.mandate.windowSize;
+      if (pending.length < needed) {
+        return { ok: false, status: 400, code: "BUDGET_EXCEEDED", message: `Parent has only ${pending.length} pending slot(s) available for allocation; requested ${needed}` };
+      }
+      const toFence = pending.slice(0, needed);
+      const firstPendingIdx = parentBundle.mandate.commitments.findIndex((c2) => c2.seq === pending[0].seq);
+      const expected = parentBundle.mandate.commitments.slice(firstPendingIdx, firstPendingIdx + needed);
+      const contiguous = expected.length === needed && toFence.every((e, i) => e.seq === expected[i].seq);
+      if (!contiguous) {
+        return { ok: false, status: 400, code: "DELEGATION_WIDENING", message: "Child allocation must cover a contiguous prefix of the parent's next pending slots" };
+      }
+      for (let i = 0; i < needed; i++) {
+        if (bundle.mandate.commitments[i].amountStroops !== expected[i].amountStroops) {
+          return { ok: false, status: 400, code: "DELEGATION_WIDENING", message: `Child slot ${i + 1} amount must exactly match parent slot amount ${expected[i].amountStroops} (got ${bundle.mandate.commitments[i].amountStroops})` };
+        }
+        if (bundle.mandate.commitments[i].destination !== expected[i].destination) {
+          return { ok: false, status: 400, code: "DELEGATION_WIDENING", message: `Child slot ${i + 1} destination must match parent slot destination it replaces` };
+        }
+      }
+      const bumpTo = toFence[toFence.length - 1].seq;
+      const rev = await revokeMandate(parentBundle.mandate.channel, parentBundle.channelSecret, bumpTo, ledger);
+      return { ok: true, rev, bumpTo, fencedSlots: toFence.map((e) => e.slot) };
+    });
+    if (!allocation.ok) return fail(c, allocation.status, allocation.code, allocation.message, requestId);
   }
   await saveBundle(bundle);
   await touchSession(sessionId, bundle.mandate.mandateId);
@@ -2769,7 +2796,7 @@ async function executeSlot(c, bundle, parsed, sessionId, requestId) {
     const verification = await verifyReceipt(receipt, bundle.mandate, ledger, {
       expectedAuditorPublicKey: AUDITOR_PUB,
       expectedOwnerPublicKey: OWNER_PUB,
-      retries: 2
+      retries: 8
     });
     if (!verification.ok) {
       return fail(c, 500, "LEDGER_MISMATCH", "Settlement receipt failed independent verification", requestId, { verification });
@@ -3029,11 +3056,32 @@ app.get("/api/traces", (c) => {
 });
 app.get("/api/evidence", async (c) => c.json({ proof: await loadProofSummary() }));
 var WEB_DIR = join(process.cwd(), "src", "web");
+async function resolveWebFile(p) {
+  const candidate = join(WEB_DIR, p === "/" ? "index.html" : p.slice(1));
+  if (!candidate.startsWith(WEB_DIR)) return null;
+  try {
+    await stat(candidate);
+    return candidate;
+  } catch {
+    if (!extname(candidate)) {
+      const withHtml = candidate + ".html";
+      if (withHtml.startsWith(WEB_DIR)) {
+        try {
+          await stat(withHtml);
+          return withHtml;
+        } catch {
+          return null;
+        }
+      }
+    }
+    return null;
+  }
+}
 app.get("*", async (c) => {
   const p = c.req.path;
   if (p.startsWith("/api/")) return fail(c, 404, "NOT_FOUND", "Not found", c.get("requestId"));
-  const filePath = join(WEB_DIR, p === "/" ? "index.html" : p.slice(1));
-  if (!filePath.startsWith(WEB_DIR)) return fail(c, 403, "NOT_FOUND", "Forbidden", c.get("requestId"));
+  const filePath = await resolveWebFile(p);
+  if (!filePath) return fail(c, 404, "NOT_FOUND", "Not found", c.get("requestId"));
   try {
     const content = await readFile2(filePath);
     const mime = { ".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
